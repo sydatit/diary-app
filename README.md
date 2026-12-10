@@ -839,7 +839,7 @@ A React + Vite + TypeScript frontend lives in `CranberryWeb/`.
 * `WHISPER_THREADS` (default `2`): CPUs Whisper may use. `WHISPER_LANGUAGE` (default `vi`) and `WHISPER_BEAM` (default `1`) can be set on the service too.
 * `Whisper__Url` in `CranberryAPI/.env` (default `http://transcriber:8000`) points the API at another transcriber.
 
-**Production** — https://unplug.datnguyen.site. TLS is terminated by the shared Caddy container of the elearning project (`/home/ubuntu/mycode/BEDNTN/Caddyfile`), which proxies to `web` over the external Docker network `elearning_default` (alias `unplug-web`). The network must exist before `docker compose up`; on another machine, create it with `docker network create elearning_default` or point `PROXY_NETWORK` at an existing one.
+**Production** — https://unplug.datnguyen.site. TLS is terminated by the server's shared Caddy (`~/infra/edge/Caddyfile`, split out of the elearning project on 2026-12-10), which proxies to `web` over the external Docker network `edge` (alias `unplug-web`). The network must exist before `docker compose up`; on another machine, create it with `docker network create edge` or point `PROXY_NETWORK` at an existing one. On the server, deploy settings that are not committed (`PROXY_NETWORK`, `WEB_PORT=127.0.0.1:3000`) live in `~/mycode/diary-app/.env`.
 
 **Local dev** (Node 20+):
 ```bash

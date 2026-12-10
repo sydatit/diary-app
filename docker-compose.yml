@@ -61,7 +61,7 @@ services:
       - "${WEB_PORT:-3000}:80"
     networks:
       default:
-      # Mạng của Caddy (dự án elearning) đang giữ cổng 80/443 trên máy chủ.
+      # Mạng của Caddy dùng chung (~/infra/edge trên máy chủ) đang giữ cổng 80/443.
       # Caddy trỏ unplug.datnguyen.site -> unplug-web:80.
       proxy:
         aliases:
@@ -74,5 +74,5 @@ services:
 
 networks:
   proxy:
-    name: ${PROXY_NETWORK:-elearning_default}
+    name: ${PROXY_NETWORK:-edge}
     external: true
