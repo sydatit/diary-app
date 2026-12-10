@@ -13,8 +13,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
     ports:
-      # host:container — gọi từ Postman: http://<IP-public-Oracle>:8080
-      - "8080:8080"
+      # Chỉ mở trên máy chủ (health check lúc deploy, debug qua SSH tunnel).
+      # Từ bên ngoài, gọi API qua https://unplug.datnguyen.site/api.
+      - "127.0.0.1:8080:8080"
     logging:
       driver: json-file
       options:
