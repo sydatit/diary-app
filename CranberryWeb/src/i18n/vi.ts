@@ -154,6 +154,7 @@ export const vi: Record<TKey, string> = {
   'editor.deleteFailed': 'Không xoá được.',
   'editor.confirmTitle': 'Xoá bài viết này?',
   'editor.confirmText': 'Không thể hoàn tác.',
+  'editor.tooLong': 'Mục "{field}" dài quá. Bạn rút gọn bớt rồi lưu lại nhé.',
   'editor.voiceAdded': 'Đã thêm nội dung từ ghi âm',
 
   // ---- Voice recorder ----
@@ -285,4 +286,16 @@ export const vi: Record<TKey, string> = {
   'admin.pageOf': 'Trang {page} / {pages}',
   'admin.settingsHint': 'Xem danh sách tài khoản.',
   'admin.open': 'Mở trang quản trị',
+
+  'rich.toolbar': 'Định dạng',
+  'rich.heading': 'Tiêu đề',
+  'rich.bold': 'In đậm',
+  'rich.italic': 'In nghiêng',
+  'rich.strike': 'Gạch ngang',
+  'rich.bullets': 'Gạch đầu dòng',
+  'rich.numbers': 'Đánh số',
+  'rich.tasks': 'Việc cần làm',
+  'rich.quote': 'Trích dẫn',
+  'rich.undo': 'Hoàn tác',
+  'rich.redo': 'Làm lại',
 }

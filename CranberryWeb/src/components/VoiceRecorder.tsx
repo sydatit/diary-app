@@ -85,7 +85,7 @@ interface Props {
   onBusyChange?: (busy: boolean) => void
 }
 
-/** Round mic button meant to sit inside a textarea (see AutoTextarea `addon`). */
+/** Round mic button meant to sit inside a text field (see RichEditor `addon`). */
 export function VoiceRecorder({ onSummary, onPartial, onAbort, disabled, onBusyChange }: Props) {
   const { t } = useI18n()
   const [status, setStatus] = useState<Status>('idle')

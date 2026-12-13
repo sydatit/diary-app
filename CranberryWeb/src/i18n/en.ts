@@ -152,6 +152,7 @@ export const en = {
   'editor.deleteFailed': 'Could not delete.',
   'editor.confirmTitle': 'Delete this reflection?',
   'editor.confirmText': "This can't be undone.",
+  'editor.tooLong': '"{field}" is too long. Please shorten it and save again.',
   'editor.voiceAdded': 'Added text from your recording',
 
   // ---- Voice recorder ----
@@ -283,6 +284,18 @@ export const en = {
   'admin.pageOf': 'Page {page} of {pages}',
   'admin.settingsHint': 'See the list of accounts.',
   'admin.open': 'Open admin',
+
+  'rich.toolbar': 'Formatting',
+  'rich.heading': 'Heading',
+  'rich.bold': 'Bold',
+  'rich.italic': 'Italic',
+  'rich.strike': 'Strikethrough',
+  'rich.bullets': 'Bullet list',
+  'rich.numbers': 'Numbered list',
+  'rich.tasks': 'To-do list',
+  'rich.quote': 'Quote',
+  'rich.undo': 'Undo',
+  'rich.redo': 'Redo',
 }
 
 export type TKey = keyof typeof en

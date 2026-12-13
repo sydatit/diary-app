@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import type { Editor, JSONContent } from '@tiptap/core'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
@@ -7,37 +8,41 @@ import { Button } from '../components/Button'
 import { Field } from '../components/Field'
 import { StressSlider, UrgeSlider } from '../components/UrgeSlider'
 import { MoodPicker } from '../components/MoodPicker'
-import { AutoTextarea } from '../components/AutoTextarea'
+import { RichEditor, type RichEditorHandle } from '../editor/RichEditor'
+import { EditorToolbar } from '../editor/EditorToolbar'
 import { VoiceRecorder } from '../components/VoiceRecorder'
 import { Modal } from '../components/Modal'
 import { Alert } from '../components/Alert'
 import { FullPageSpinner } from '../components/Spinner'
 import { useToast } from '../components/Toast'
-import { appendLines, normalizeVoiceText } from '../lib/voiceText'
+import { normalizeVoiceText } from '../lib/voiceText'
 import { normalizeDate, parseDate, toISODate } from '../lib/date'
 import { errorText, useI18n, type TKey } from '../i18n'
 import { findByDate } from '../lib/stats'
-import type { Journal, JournalInput } from '../types'
+import type { TextField } from '../lib/entryText'
+import type { Journal, JournalInput, TextFormat } from '../types'
 
-type TextField = 'dayReflection' | 'gratitude' | 'win' | 'improvement'
-
+// `maxLength` is what the API accepts for the stored Markdown (marks and escapes included).
 const PROMPTS: { field: TextField; label: TKey; placeholder: TKey; maxLength: number }[] = [
-  { field: 'dayReflection', label: 'editor.dayQ', placeholder: 'editor.dayPh', maxLength: 4000 },
-  { field: 'gratitude', label: 'editor.gratitudeQ', placeholder: 'editor.gratitudePh', maxLength: 2000 },
-  { field: 'win', label: 'editor.winQ', placeholder: 'editor.winPh', maxLength: 2000 },
-  { field: 'improvement', label: 'editor.improveQ', placeholder: 'editor.improvePh', maxLength: 2000 },
+  { field: 'dayReflection', label: 'editor.dayQ', placeholder: 'editor.dayPh', maxLength: 12000 },
+  { field: 'gratitude', label: 'editor.gratitudeQ', placeholder: 'editor.gratitudePh', maxLength: 6000 },
+  { field: 'win', label: 'editor.winQ', placeholder: 'editor.winPh', maxLength: 6000 },
+  { field: 'improvement', label: 'editor.improveQ', placeholder: 'editor.improvePh', maxLength: 6000 },
 ]
 
-const EMPTY: JournalInput = {
+/** Everything on the form except the four texts, which live in their editors until saving. */
+type CheckIn = Omit<JournalInput, TextField | 'textFormat'>
+/** The texts as loaded, and how they are written: what each editor opens with. */
+type Loaded = { format: TextFormat } & Record<TextField, string>
+
+const NO_TEXT: Loaded = { format: 'md', dayReflection: '', gratitude: '', win: '', improvement: '' }
+
+const EMPTY: CheckIn = {
   date: toISODate(),
   mood: 3,
   urgeLevel: 5,
   stressLevel: 5,
   pickups: 0,
-  dayReflection: '',
-  gratitude: '',
-  win: '',
-  improvement: '',
 }
 
 export default function EntryEditor() {
@@ -47,7 +52,8 @@ export default function EntryEditor() {
   const navigate = useNavigate()
   const toast = useToast()
   const { t, fmt } = useI18n()
-  const [form, setForm] = useState<JournalInput>({ ...EMPTY, date: toISODate() })
+  const [form, setForm] = useState<CheckIn>({ ...EMPTY, date: toISODate() })
+  const [loaded, setLoaded] = useState<Loaded>(NO_TEXT)
   const [existing, setExisting] = useState<Journal[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -90,6 +96,11 @@ export default function EntryEditor() {
           urgeLevel: Math.min(10, Math.max(1, j.urgeLevel || 5)),
           stressLevel: j.stressLevel ? Math.min(10, Math.max(1, j.stressLevel)) : 5,
           pickups: j.pickups ?? 0,
+        })
+        // An entry from before the rich editor is plain text: the editors open it line by line,
+        // and it only becomes Markdown when this form is saved.
+        setLoaded({
+          format: j.textFormat === 'md' ? 'md' : 'plain',
           dayReflection: j.dayReflection ?? '',
           gratitude: j.gratitude ?? '',
           win: j.win ?? '',
@@ -107,24 +118,31 @@ export default function EntryEditor() {
     }
   }, [id, isNew, userId, navigate])
 
-  const set = <K extends keyof JournalInput>(k: K, v: JournalInput[K]) => setForm((f) => ({ ...f, [k]: v }))
-  // Voice note: append its lines to the end of that field so the user can review before saving.
-  // While it is still being transcribed, the text so far is shown after what was in the box when it started
-  // (`voiceBase`); the box is read-only during that so nothing typed gets overwritten.
-  const formRef = useRef(form)
-  formRef.current = form
-  const voiceBase = useRef<Partial<Record<TextField, string>>>({})
+  const set = <K extends keyof CheckIn>(k: K, v: CheckIn[K]) => setForm((f) => ({ ...f, [k]: v }))
+
+  const editors = useRef<Partial<Record<TextField, RichEditorHandle | null>>>({})
+  // The toolbar works on whichever text the cursor is (or last was) in.
+  const [activeEditor, setActiveEditor] = useState<Editor | null>(null)
+  const [typing, setTyping] = useState(false)
+  const focusChange = useCallback((editor: Editor, focused: boolean) => {
+    if (focused) setActiveEditor(editor)
+    setTyping(focused)
+  }, [])
+
+  // Voice note: its lines go in as new paragraphs at the end of that text, for the user to review before
+  // saving. While it is still being transcribed, the text so far is shown after what was in the box when it
+  // started (`voiceBase`); the box is locked during that so nothing typed gets overwritten.
+  const voiceBase = useRef<Partial<Record<TextField, JSONContent>>>({})
   const [streamingField, setStreamingField] = useState<TextField | null>(null)
 
-  function showVoice(field: TextField, maxLength: number, base: string, text: string) {
-    setForm((f) => ({ ...f, [field]: appendLines(base, normalizeVoiceText(text)).slice(0, maxLength) }))
-  }
-  function partialVoice(field: TextField, maxLength: number, soFar: string) {
+  function partialVoice(field: TextField, soFar: string) {
+    const editor = editors.current[field]
+    if (!editor) return
     if (voiceBase.current[field] === undefined) {
-      voiceBase.current[field] = formRef.current[field] ?? ''
+      voiceBase.current[field] = editor.snapshot()
       setStreamingField(field)
     }
-    showVoice(field, maxLength, voiceBase.current[field]!, soFar)
+    editor.showAppended(voiceBase.current[field]!, normalizeVoiceText(soFar))
   }
   function endVoice(field: TextField) {
     const base = voiceBase.current[field]
@@ -132,24 +150,36 @@ export default function EntryEditor() {
     setStreamingField((cur) => (cur === field ? null : cur))
     return base
   }
-  function addVoice(field: TextField, maxLength: number, summary: string) {
-    showVoice(field, maxLength, endVoice(field) ?? formRef.current[field] ?? '', summary)
+  function addVoice(field: TextField, summary: string) {
+    const editor = editors.current[field]
+    const base = endVoice(field)
+    if (!editor) return
+    editor.showAppended(base ?? editor.snapshot(), normalizeVoiceText(summary))
     toast(t('editor.voiceAdded'))
   }
   function abortVoice(field: TextField) {
     const base = endVoice(field)
-    if (base !== undefined) setForm((f) => ({ ...f, [field]: base }))
+    if (base !== undefined) editors.current[field]?.restore(base)
   }
   const clash = isNew ? findByDate(existing, form.date) : undefined
 
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!userId || clash) return
+    const texts = {} as Record<TextField, string>
+    for (const { field, label, maxLength } of PROMPTS) {
+      texts[field] = editors.current[field]?.markdown() ?? ''
+      if (texts[field].length > maxLength) {
+        setError(t('editor.tooLong', { field: t(label) }))
+        return
+      }
+    }
+    const input: JournalInput = { ...form, ...texts, textFormat: 'md' }
     setSaving(true)
     setError(null)
     try {
-      if (isNew) await journalsApi.create(userId, form)
-      else await journalsApi.update(userId, Number(id), form)
+      if (isNew) await journalsApi.create(userId, input)
+      else await journalsApi.update(userId, Number(id), input)
       toast(t(isNew ? 'editor.saved' : 'editor.updated'))
       navigate('/journal')
     } catch (err) {
@@ -218,22 +248,25 @@ export default function EntryEditor() {
 
         <section className="card editor-section">
           <h2 className="editor-title">{t('editor.reflection')}</h2>
-          {PROMPTS.map(({ field, label, placeholder, maxLength }) => (
-            <AutoTextarea
+          <EditorToolbar editor={activeEditor} focused={typing} />
+          {PROMPTS.map(({ field, label, placeholder }) => (
+            <RichEditor
               key={field}
+              ref={(handle) => {
+                editors.current[field] = handle
+              }}
               label={t(label)}
               placeholder={t(placeholder)}
-              value={form[field] ?? ''}
-              onChange={(v) => set(field, v)}
-              maxLength={maxLength}
+              initial={loaded[field]}
+              initialFormat={loaded.format}
               readOnly={streamingField === field}
-              aria-busy={streamingField === field}
+              onFocusChange={focusChange}
               addon={
                 <VoiceRecorder
                   disabled={voiceField !== null && voiceField !== field}
                   onBusyChange={(busy) => setVoiceField((cur) => (busy ? field : cur === field ? null : cur))}
-                  onPartial={(text) => partialVoice(field, maxLength, text)}
-                  onSummary={(text) => addVoice(field, maxLength, text)}
+                  onPartial={(text) => partialVoice(field, text)}
+                  onSummary={(text) => addVoice(field, text)}
                   onAbort={() => abortVoice(field)}
                 />
               }

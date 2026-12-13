@@ -10,6 +10,7 @@ import { FullPageSpinner } from '../components/Spinner'
 import { Alert } from '../components/Alert'
 import { normalizeDate, parseDate } from '../lib/date'
 import { useI18n } from '../i18n'
+import { plainText, TEXT_FIELDS } from '../lib/entryText'
 import type { Journal as Entry } from '../types'
 
 export default function Journal() {
@@ -23,7 +24,8 @@ export default function Journal() {
     const q = query.trim().toLowerCase()
     const list = journals.filter((j) => {
       if (!q) return true
-      return [j.dayReflection, j.gratitude, j.win, j.improvement].some((t) => (t ?? '').toLowerCase().includes(q))
+      // Search the words, not the Markdown marks around them.
+      return TEXT_FIELDS.some((f) => plainText(j, f).toLowerCase().includes(q))
     })
     const map = new Map<string, Entry[]>()
     for (const j of list) {

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { BookOpen, Home, LogOut, PenLine, Settings, ShieldCheck } from 'lucide-react'
 import { Brand } from './Brand'
@@ -16,6 +17,15 @@ export function Layout() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const initial = profile?.userName?.[0]?.toUpperCase() ?? '?'
+
+  // The writing screen (with the rich-text editor) is a separate download. Fetch it once the app has
+  // settled, so the first tap on "write" does not wait for it. Skipped when the user asked to save data.
+  useEffect(() => {
+    if (import.meta.env.MODE === 'test') return
+    if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
+    const timer = window.setTimeout(() => void import('../pages/EntryEditor').catch(() => {}), 2500)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   return (
     <div className="shell">

@@ -11,10 +11,12 @@ import Register from './pages/Register'
 import VerifyEmail from './pages/VerifyEmail'
 import Dashboard from './pages/Dashboard'
 import Journal from './pages/Journal'
-import EntryEditor from './pages/EntryEditor'
 import Settings from './pages/Settings'
 import { FullPageSpinner } from './components/Spinner'
 
+// The writing screen brings the rich-text editor with it, which is as big as the rest of the app:
+// it is fetched when first needed (and ahead of time once the app is idle, see Layout).
+const EntryEditor = lazy(() => import('./pages/EntryEditor'))
 // Trial page for the new editor: its own chunk (the editor library is big), and nothing links to it.
 const EditorLab = lazy(() => import('./pages/lab/EditorLab'))
 // Admins only, so everyone else never downloads it.
@@ -37,8 +39,22 @@ export default function App() {
               <Route element={<Layout />}>
                 <Route index element={<Dashboard />} />
                 <Route path="journal" element={<Journal />} />
-                <Route path="journal/new" element={<EntryEditor />} />
-                <Route path="journal/:id" element={<EntryEditor key="edit" />} />
+                <Route
+                  path="journal/new"
+                  element={
+                    <Suspense fallback={<FullPageSpinner />}>
+                      <EntryEditor />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="journal/:id"
+                  element={
+                    <Suspense fallback={<FullPageSpinner />}>
+                      <EntryEditor key="edit" />
+                    </Suspense>
+                  }
+                />
                 <Route path="settings" element={<Settings />} />
                 <Route
                   path="lab/editor"

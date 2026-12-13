@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useJournals } from '../lib/useJournals'
 import { computeStats, findByDate, lastNDays, moodOf, stressLabel, urgeLabel } from '../lib/stats'
 import { normalizeDate, parseDate, toISODate } from '../lib/date'
+import { plainText } from '../lib/entryText'
 import { useI18n, type TKey } from '../i18n'
 import { TrendChart } from '../components/TrendChart'
 import { BedtimeChart } from '../components/BedtimeChart'
@@ -39,7 +40,10 @@ export default function Dashboard() {
   const prevMilestone = [...MILESTONES].reverse().find((m) => m <= s.dayNumber) ?? 0
   const progress = (s.dayNumber - prevMilestone) / (nextMilestone - prevMilestone)
   const start = parseDate(profile.detoxStartDate)
-  const highlight = journals.find((j) => j.gratitude || j.win)
+  // The newest entry with something to be glad about, as plain words.
+  const highlight = journals
+    .map((j) => ({ date: j.date, gratitude: plainText(j, 'gratitude').trim(), win: plainText(j, 'win').trim() }))
+    .find((h) => h.gratitude || h.win)
 
   return (
     <div className="page">

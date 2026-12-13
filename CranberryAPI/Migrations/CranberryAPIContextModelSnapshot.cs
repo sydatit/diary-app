@@ -145,6 +145,13 @@ namespace CranberryAPI.Migrations
                     b.Property<int?>("StressLevel")
                         .HasColumnType("int");
 
+                    b.Property<string>("TextFormat")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("varchar(10)")
+                        .HasDefaultValue("plain");
+
                     b.Property<int>("UrgeLevel")
                         .HasColumnType("int");
 
