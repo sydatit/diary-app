@@ -585,5 +585,6 @@ public class UsersController : ControllerBase
     journal.Gratitude = input.Gratitude?.Trim();
     journal.Win = input.Win?.Trim();
     journal.Improvement = input.Improvement?.Trim();
+    if (input.TextFormat != null) journal.TextFormat = input.TextFormat;
   }
 }

@@ -17,6 +17,10 @@ public class CranberryAPIContext : IdentityDbContext<ApplicationUser>
     builder.Entity<Journal>()
       .HasIndex(j => new { j.UserId, j.Date })
       .IsUnique();
+    // The database fills this in for rows written before the column existed.
+    builder.Entity<Journal>()
+      .Property(j => j.TextFormat)
+      .HasDefaultValue(TextFormats.Plain);
 
     builder.Entity<SleepLog>()
       .HasIndex(s => new { s.UserId, s.Date })

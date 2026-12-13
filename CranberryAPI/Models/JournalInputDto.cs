@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace CranberryAPI.Models;
 
-public class JournalInputDto
+public class JournalInputDto : IValidatableObject
 {
   [Required]
   [RegularExpression(@"^\d{4}-\d{2}-\d{2}$", ErrorMessage = "Date must be in YYYY-MM-DD format.")]
@@ -20,8 +20,27 @@ public class JournalInputDto
   [Range(1, 10)]
   public int? StressLevel { get; set; }
 
-  [MaxLength(4000)] public string DayReflection { get; set; }
-  [MaxLength(2000)] public string Gratitude { get; set; }
-  [MaxLength(2000)] public string Win { get; set; }
-  [MaxLength(2000)] public string Improvement { get; set; }
+  // Room for Markdown marks on top of the words (the web app counts what the user sees, not these).
+  public const int MaxDayReflection = 12000;
+  public const int MaxShortText = 6000;
+
+  [MaxLength(MaxDayReflection)] public string DayReflection { get; set; }
+  [MaxLength(MaxShortText)] public string Gratitude { get; set; }
+  [MaxLength(MaxShortText)] public string Win { get; set; }
+  [MaxLength(MaxShortText)] public string Improvement { get; set; }
+
+  /// <summary>
+  /// "plain" or "md". Left out by web apps from before the rich editor: a new entry is then "plain",
+  /// and an existing one keeps the format it has.
+  /// </summary>
+  public string TextFormat { get; set; }
+
+  // Not [RegularExpression]: that attribute lets an empty string through.
+  public IEnumerable<ValidationResult> Validate(ValidationContext context)
+  {
+    if (TextFormat != null && !TextFormats.IsKnown(TextFormat))
+    {
+      yield return new ValidationResult("TextFormat must be 'plain' or 'md'.", new[] { nameof(TextFormat) });
+    }
+  }
 }
