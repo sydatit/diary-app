@@ -10,7 +10,7 @@ import { renderApp, signedIn } from '../../test/render'
 import type { AdminAuditEntry, AdminUser } from '../../types'
 
 vi.mock('../../api/users', () => ({ usersApi: { profile: vi.fn() } }))
-vi.mock('../../api/admin', () => ({ adminApi: { users: vi.fn(), lock: vi.fn(), unlock: vi.fn(), signOut: vi.fn(), remove: vi.fn(), audit: vi.fn() } }))
+vi.mock('../../api/admin', () => ({ adminApi: { users: vi.fn(), lock: vi.fn(), unlock: vi.fn(), signOut: vi.fn(), remove: vi.fn(), audit: vi.fn(), sendPasswordReset: vi.fn(), resendVerification: vi.fn() } }))
 const users = vi.mocked(usersApi)
 const admin = vi.mocked(adminApi)
 
@@ -209,6 +209,79 @@ describe('locking, unlocking and signing an account out', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Lock' }))
     expect(await within(dialog).findByText('You cannot lock your own account.')).toBeInTheDocument()
     expect(admin.users).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('having an email sent to an account', () => {
+  const LAN = account({ userId: 'a', userName: 'Lan', email: 'lan@example.com' })
+  const PENDING = account({ userId: 'c', userName: 'Pending', email: 'pending@example.com', emailConfirmed: false })
+  const GONE = account({ userId: 'd', userName: 'Gone', email: 'gone@example.com', disabledAt: '2026-12-01T12:00:00Z' })
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    signedIn()
+    users.profile.mockResolvedValue({ ...ME, isAdmin: true })
+    admin.audit.mockResolvedValue(log([]))
+  })
+
+  const actions = (email: string) => within(screen.getByRole('group', { name: `Actions for ${email}` }))
+
+  it('sends a password reset email only after the dialog is confirmed, and never shows a code', async () => {
+    const user = userEvent.setup()
+    admin.users.mockResolvedValue(page([LAN]))
+    admin.sendPasswordReset.mockResolvedValue(undefined)
+    renderApp(<AdminUsers />, { route: '/admin' })
+    await screen.findAllByRole('listitem')
+
+    await user.click(actions('lan@example.com').getByRole('button', { name: 'Send password reset email' }))
+    const dialog = screen.getByRole('dialog', { name: 'Send a password reset email?' })
+    expect(within(dialog).getByText(/lan@example.com will get an email with a code.*You will not see the code/)).toBeInTheDocument()
+    expect(admin.sendPasswordReset).not.toHaveBeenCalled()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Send email' }))
+
+    expect(admin.sendPasswordReset).toHaveBeenCalledWith('a')
+    expect(await screen.findByText('Password reset email sent.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // Six digits in a row anywhere on the page would be a code.
+    expect(document.body.textContent).not.toMatch(/\d{6}/)
+  })
+
+  it('offers "resend verification code" only for an account that is not verified', async () => {
+    const user = userEvent.setup()
+    admin.users.mockResolvedValue(page([LAN, PENDING]))
+    admin.resendVerification.mockResolvedValue(undefined)
+    renderApp(<AdminUsers />, { route: '/admin' })
+    await screen.findAllByRole('listitem')
+
+    expect(actions('lan@example.com').queryByRole('button', { name: 'Resend verification code' })).not.toBeInTheDocument()
+    await user.click(actions('pending@example.com').getByRole('button', { name: 'Resend verification code' }))
+    const dialog = screen.getByRole('dialog', { name: 'Resend the verification code?' })
+    expect(within(dialog).getByText(/pending@example.com will get a new code/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Send email' }))
+
+    expect(admin.resendVerification).toHaveBeenCalledWith('c')
+    expect(await screen.findByText('Verification code sent.')).toBeInTheDocument()
+  })
+
+  it('does not offer a password reset for a locked account', async () => {
+    admin.users.mockResolvedValue(page([GONE]))
+    renderApp(<AdminUsers />, { route: '/admin' })
+    await screen.findAllByRole('listitem')
+    expect(actions('gone@example.com').queryByRole('button', { name: 'Send password reset email' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the dialog open and says why when an email was sent a moment ago', async () => {
+    const user = userEvent.setup()
+    admin.users.mockResolvedValue(page([LAN]))
+    admin.sendPasswordReset.mockRejectedValue(new ApiError(429, 'wait', { code: 'TooSoon', retryAfter: 40 }))
+    renderApp(<AdminUsers />, { route: '/admin' })
+    await screen.findAllByRole('listitem')
+
+    await user.click(actions('lan@example.com').getByRole('button', { name: 'Send password reset email' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send email' }))
+
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('An email was sent a moment ago.')
   })
 })
 

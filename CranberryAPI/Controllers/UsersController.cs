@@ -21,6 +21,7 @@ public class UsersController : ControllerBase
   private readonly CranberryAPIContext _db;
   private readonly UserManager<ApplicationUser> _userManager;
   private readonly IVerificationService _verification;
+  private readonly IPasswordResetService _passwordReset;
   private readonly IConfiguration _configuration;
   private readonly ILogger<UsersController> _logger;
 
@@ -28,12 +29,14 @@ public class UsersController : ControllerBase
     CranberryAPIContext db,
     UserManager<ApplicationUser> userManager,
     IVerificationService verification,
+    IPasswordResetService passwordReset,
     IConfiguration configuration,
     ILogger<UsersController> logger)
   {
     _db = db;
     _userManager = userManager;
     _verification = verification;
+    _passwordReset = passwordReset;
     _configuration = configuration;
     _logger = logger;
   }
@@ -241,6 +244,64 @@ public class UsersController : ControllerBase
     }
 
     return Ok(new { status = "Success", message = "Password changed.", token = await CreateTokenAsync(user), userId = user.Id });
+  }
+
+  // POST: api/users/forgot-password   { "email": "..." }
+  // Emails a 6-digit code for choosing a new password. The answer is the same whatever the email:
+  // no account, a locked account, a code sent a moment ago, an email that could not be sent. A stranger
+  // must not learn from here whether an address has an account.
+  [HttpPost("forgot-password")]
+  public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
+  {
+    var ok = new { status = "Success", message = "If that email has an account, a code to reset the password is on its way." };
+
+    ApplicationUser user = await _userManager.FindByEmailAsync(dto.Email.Trim());
+    // A locked account stays locked: no new password, so no code either.
+    if (user == null || user.DisabledAt != null) return Ok(ok);
+    // Asked again too soon: the code already sent stays the good one.
+    if (_passwordReset.CooldownRemaining(user) > 0) return Ok(ok);
+
+    try
+    {
+      await _passwordReset.IssueCodeAsync(user);
+    }
+    catch (Exception ex) when (ex is SmtpException || ex is InvalidOperationException)
+    {
+      _logger.LogError(ex, "Failed to send a password reset code to {Email}", user.Email);
+    }
+    return Ok(ok);
+  }
+
+  // POST: api/users/reset-password   { "email": "...", "code": "123456", "newPassword": "..." }
+  // Sets the new password and signs the account out everywhere. No token comes back: the user signs in
+  // with the new password. Every refusal about the code is the same "InvalidOrExpired", for the same
+  // reason as above.
+  [HttpPost("reset-password")]
+  public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
+  {
+    ApplicationUser user = await _userManager.FindByEmailAsync(dto.Email.Trim());
+
+    // The password rules first, the same way whether or not there is an account: a password that is
+    // too weak says nothing about the email, and does not use up one of the tries at the code.
+    var errors = new List<IdentityError>();
+    foreach (IPasswordValidator<ApplicationUser> validator in _userManager.PasswordValidators)
+    {
+      IdentityResult check = await validator.ValidateAsync(_userManager, user ?? new ApplicationUser(), dto.NewPassword);
+      if (!check.Succeeded) errors.AddRange(check.Errors);
+    }
+    if (errors.Count > 0) return BadRequest(errors);
+
+    if (user == null || !await _passwordReset.ResetAsync(user, dto.Code, dto.NewPassword))
+    {
+      return BadRequest(new
+      {
+        status = "Error",
+        code = "InvalidOrExpired",
+        message = "That code isn't right or has expired. Request a new one and try again."
+      });
+    }
+
+    return Ok(new { status = "Success", message = "Password changed. Sign in with the new password." });
   }
 
   private IActionResult AccountDisabled() =>
