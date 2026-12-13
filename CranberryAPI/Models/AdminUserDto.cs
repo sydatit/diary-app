@@ -18,6 +18,8 @@ public class AdminUserDto
   public DateTime? LastActiveAt { get; set; }
   /// <summary>UTC. Set while the account is locked by an admin.</summary>
   public DateTime? DisabledAt { get; set; }
+  /// <summary>UTC. From when a locked account may be deleted: the lock day plus the waiting period. Null while not locked.</summary>
+  public DateTime? DeletableAt { get; set; }
   public int EntryCount { get; set; }
   /// <summary>YYYY-MM-DD of the newest journal entry, or null.</summary>
   public string LastEntryDate { get; set; }

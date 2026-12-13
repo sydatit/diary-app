@@ -365,14 +365,7 @@ public class UsersController : ControllerBase
     ApplicationUser user = await _userManager.FindByIdAsync(id);
     if (user == null) return NotFound();
 
-    // The Journals FK has no cascade, so remove the user's entries (and sleep logs) first.
-    await using var tx = await _db.Database.BeginTransactionAsync();
-    _db.Journals.RemoveRange(_db.Journals.Where(j => j.UserId == id));
-    _db.SleepLogs.RemoveRange(_db.SleepLogs.Where(s => s.UserId == id));
-    await _db.SaveChangesAsync();
-
-    IdentityResult result = await _userManager.DeleteAsync(user);
-    if (result.Succeeded) await tx.CommitAsync();
+    IdentityResult result = await AccountRemover.DeleteAsync(_db, _userManager, user);
     return result.Succeeded ? NoContent() : BadRequest(result.Errors);
   }
 
