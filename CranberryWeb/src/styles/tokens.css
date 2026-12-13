@@ -1,69 +1,93 @@
+/*
+ * Design tokens. Light is "Giấy ấm" (warm paper), the default; dark is "Đêm tĩnh" (quiet night).
+ * tokens.test.ts checks that every text colour here meets WCAG AA (4.5:1) on the backgrounds it is used on,
+ * so run the tests after changing a colour.
+ */
 :root {
-  --bg: #faf7f2;
-  --bg-soft: #f3eee6;
-  --surface: #ffffff;
-  --surface-2: #fbf9f6;
-  --border: #ebe4d9;
-  --border-strong: #ddd3c4;
-  --text: #2a2420;
-  --text-2: #5f564e;
-  --muted: #958a7f;
+  --bg: #f7f3ec;
+  --bg-soft: #f1ebe1;
+  --surface: #fffdf9;
+  --surface-2: #fbf8f1;
+  --border: #e6dece;
+  --border-strong: #d6cbb8;
+  --text: #2b2521;
+  --text-2: #5d544b;
+  --muted: #70665a;
 
   --accent: #2f6f62;
   --accent-hover: #255a4f;
-  --accent-soft: #e4f0ec;
+  --accent-soft: #e2eee9;
   --accent-text: #ffffff;
   --leaf: #7fae8f;
-  --rose: #c24d64;
 
-  --sage: #6b9e78;
-  --olive: #9aa65a;
-  --amber: #d9a441;
-  --coral: #dd6f55;
-  --good-soft: #e7f1e9;
+  /* Levels, calm to strained. Also used as text on a light tint of themselves, hence this dark. */
+  --sage: #3a7150;
+  --olive: #646d22;
+  --amber: #8a5e10;
+  --coral: #a9422a;
+  --rose: #ad3a55;
+  --good-soft: #e6f0e8;
 
-  --danger: #c0392b;
+  --danger: #b3372a;
   --danger-soft: #fbe9e7;
+  --danger-text: #ffffff;
 
-  --radius: 16px;
+  --radius: 14px;
   --radius-sm: 10px;
-  --shadow: 0 1px 2px rgba(60, 40, 20, 0.04), 0 4px 16px rgba(60, 40, 20, 0.04);
-  --shadow-lg: 0 20px 60px rgba(40, 20, 10, 0.18);
+  --shadow: 0 1px 2px rgba(70, 50, 20, 0.05), 0 6px 20px rgba(70, 50, 20, 0.05);
+  --shadow-lg: 0 20px 60px rgba(50, 30, 10, 0.18);
 
-  /* Both designed with full Vietnamese support (stacked diacritics like ổ, ế, ặ). */
   --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-serif: 'Lora', Georgia, 'Times New Roman', serif;
+
+  /* Scales for new and reworked screens; older rules still carry their own numbers. */
+  --text-xs: 12px;
+  --text-sm: 13.5px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+  --text-3xl: 34px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
 
   color-scheme: light;
 }
 
 /* Dark theme: applied via <html data-theme="dark"> (user's choice, or the system setting). Low-glare for night use. */
 :root[data-theme='dark'] {
-  --bg: #141210;
-  --bg-soft: #1a1715;
-  --surface: #1e1b18;
-  --surface-2: #221e1b;
-  --border: #2e2925;
-  --border-strong: #3c3530;
-  --text: #e8e1d8;
-  --text-2: #bdb2a6;
-  --muted: #877c71;
+  --bg: #12151c;
+  --bg-soft: #0e1117;
+  --surface: #181c25;
+  --surface-2: #1d222c;
+  --border: #262c38;
+  --border-strong: #363e4d;
+  --text: #e6e1d6;
+  --text-2: #b4ad9f;
+  --muted: #8a8e98;
 
-  --accent: #5fb39c;
-  --accent-hover: #74c1ab;
-  --accent-soft: #1a302b;
-  --accent-text: #0c1c18;
+  --accent: #e0b062;
+  --accent-hover: #ebc27f;
+  --accent-soft: #2a2519;
+  --accent-text: #1b1609;
   --leaf: #76a986;
-  --rose: #d77588;
 
-  --sage: #76a986;
-  --olive: #a9b36c;
-  --amber: #d9ab55;
-  --coral: #dd806b;
-  --good-soft: #1c2a21;
+  --sage: #7fb592;
+  --olive: #aeb872;
+  --amber: #d8a650;
+  --coral: #e58d76;
+  --rose: #e68499;
+  --good-soft: #1a2a22;
 
-  --danger: #e2685a;
-  --danger-soft: #36201c;
+  --danger: #ee7b6c;
+  --danger-soft: #3a211e;
+  --danger-text: #2a0f0b;
 
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.5);
