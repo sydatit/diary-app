@@ -1,0 +1,88 @@
+/* Admin user list (/admin). Loaded with the page only. */
+.admin-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.admin-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.admin-users {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-user {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  gap: 6px 20px;
+  align-items: center;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.admin-user-who {
+  min-width: 0;
+}
+.admin-user-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-weight: 600;
+}
+.admin-user-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.admin-user dl {
+  margin: 0;
+  min-width: 0;
+}
+.admin-user dt {
+  color: var(--text-2);
+  font-size: 12px;
+}
+.admin-user dd {
+  margin: 0;
+  font-size: 14px;
+}
+.admin-user .pill {
+  padding: 2px 9px;
+  font-size: 12px;
+}
+.pill-warn {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.admin-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+@media (max-width: 760px) {
+  .admin-user {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .admin-user-who {
+    grid-column: 1 / -1;
+  }
+}

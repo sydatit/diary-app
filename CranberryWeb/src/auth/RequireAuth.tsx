@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext'
 import { FullPageSpinner } from '../components/Spinner'
 import { Button } from '../components/Button'
 import { useI18n } from '../i18n'
+import ForcedPasswordChange from '../pages/ForcedPasswordChange'
 
 export function RequireAuth() {
   const { userId, profile, loading, profileError, retryProfile, signOut } = useAuth()
@@ -23,6 +24,7 @@ export function RequireAuth() {
     )
   }
   if (loading || !profile) return <FullPageSpinner />
+  if (profile.mustChangePassword) return <ForcedPasswordChange />
   return <Outlet />
 }
 

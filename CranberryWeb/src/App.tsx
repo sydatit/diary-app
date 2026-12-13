@@ -17,6 +17,8 @@ import { FullPageSpinner } from './components/Spinner'
 
 // Trial page for the new editor: its own chunk (the editor library is big), and nothing links to it.
 const EditorLab = lazy(() => import('./pages/lab/EditorLab'))
+// Admins only, so everyone else never downloads it.
+const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'))
 
 export default function App() {
   return (
@@ -43,6 +45,14 @@ export default function App() {
                   element={
                     <Suspense fallback={<FullPageSpinner />}>
                       <EditorLab />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="admin"
+                  element={
+                    <Suspense fallback={<FullPageSpinner />}>
+                      <AdminUsers />
                     </Suspense>
                   }
                 />

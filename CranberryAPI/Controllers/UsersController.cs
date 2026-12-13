@@ -7,6 +7,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net.Mail;
 using System.Security.Claims;
 using System.Text;
+using CranberryAPI.Auth;
 using CranberryAPI.Models;
 using CranberryAPI.Services;
 using CranberryAPI.Wrappers;
@@ -205,6 +206,38 @@ public class UsersController : ControllerBase
     return result.Succeeded ? NoContent() : BadRequest(result.Errors);
   }
 
+  // POST: api/users/change-password
+  // Needs the current password. Every other session is signed out; this one gets a fresh token back.
+  [HttpPost("change-password")]
+  [Authorize]
+  public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
+  {
+    ApplicationUser user = await _userManager.FindByIdAsync(CurrentUserId);
+    if (user == null) return NotFound();
+
+    if (!await _userManager.CheckPasswordAsync(user, dto.CurrentPassword))
+    {
+      return BadRequest(new { status = "Error", code = "WrongPassword", message = "The current password is not right." });
+    }
+    if (dto.NewPassword == dto.CurrentPassword)
+    {
+      return BadRequest(new { status = "Error", code = "SamePassword", message = "The new password must be different from the current one." });
+    }
+
+    // Checks the new password against the password rules, and changes the security stamp (revoking all tokens).
+    IdentityResult result = await _userManager.ChangePasswordAsync(user, dto.CurrentPassword, dto.NewPassword);
+    if (!result.Succeeded) return BadRequest(result.Errors);
+
+    if (user.MustChangePassword)
+    {
+      user.MustChangePassword = false;
+      IdentityResult saved = await _userManager.UpdateAsync(user);
+      if (!saved.Succeeded) return BadRequest(saved.Errors);
+    }
+
+    return Ok(new { status = "Success", message = "Password changed.", token = await CreateTokenAsync(user), userId = user.Id });
+  }
+
   private IActionResult LockedOut(ApplicationUser user)
   {
     int retryAfter = user.LockoutEnd.HasValue
@@ -285,7 +318,7 @@ public class UsersController : ControllerBase
     {
       Status = "Success",
       Message = "User info retrieved successfully.",
-      Data = UserProfileDto.From(user)
+      Data = UserProfileDto.From(user, await _userManager.IsInRoleAsync(user, Roles.Admin))
     });
   }
 
@@ -296,7 +329,7 @@ public class UsersController : ControllerBase
   {
     ApplicationUser user = await _userManager.FindByIdAsync(CurrentUserId);
     if (user == null) return NotFound();
-    return Ok(UserProfileDto.From(user));
+    return Ok(UserProfileDto.From(user, await _userManager.IsInRoleAsync(user, Roles.Admin)));
   }
 
   // PUT: api/users/{id}

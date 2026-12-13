@@ -91,7 +91,6 @@ public class AccountBookkeepingTests : IClassFixture<ApiFactory>
     Session s = await _factory.NewUserAsync(_http);
     string body = await (await ProfileAsync(s)).Content.ReadAsStringAsync();
     Assert.DoesNotContain("lastActiveAt", body, StringComparison.OrdinalIgnoreCase);
-    Assert.DoesNotContain("mustChangePassword", body, StringComparison.OrdinalIgnoreCase);
     Assert.DoesNotContain("disabledAt", body, StringComparison.OrdinalIgnoreCase);
   }
 }

@@ -7,17 +7,10 @@ import { Button } from '../components/Button'
 import { Alert } from '../components/Alert'
 import { DetoxFields } from '../components/DetoxFields'
 import { AuthLayout } from './AuthLayout'
-import { errorText, useI18n, type TKey } from '../i18n'
+import { errorText, useI18n } from '../i18n'
+import { checkPassword } from '../lib/password'
 import { toISODate } from '../lib/date'
 import type { DetoxSetup } from '../types'
-
-const PASSWORD_RULES: [RegExp, TKey][] = [
-  [/.{6,}/, 'register.rule.length'],
-  [/[A-Z]/, 'register.rule.upper'],
-  [/[a-z]/, 'register.rule.lower'],
-  [/\d/, 'register.rule.number'],
-  [/[^A-Za-z0-9]/, 'register.rule.symbol'],
-]
 
 export default function Register() {
   const navigate = useNavigate()
@@ -30,7 +23,7 @@ export default function Register() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const rules = PASSWORD_RULES.map(([re, label]) => ({ label, ok: re.test(password) }))
+  const rules = checkPassword(password)
 
   function next(e: FormEvent) {
     e.preventDefault()
