@@ -40,7 +40,7 @@
 .voice-mic.recording {
   border-color: var(--danger);
   background: var(--danger);
-  color: #fff;
+  color: var(--danger-text);
 }
 .voice-mic.processing {
   color: var(--muted);
