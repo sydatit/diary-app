@@ -7,6 +7,7 @@
 //   ...change something, npm run build...
 //   npm run screenshots -- out/after
 //   npm run screenshots -- --compare out/before out/after
+//   npm run screenshots -- --audit             # no pictures: checks every screen, see "Audit" below
 //
 // It serves `dist/` itself and answers every /api call from the fixtures below, with the clock
 // fixed, so it needs no backend and two runs of the same build give the same pictures.
@@ -81,9 +82,28 @@ const ACCOUNTS = {
   fresh: { profile: { ...PROFILE, detoxStartDate: day(0) }, journals: [], sleep: [] },
   // the first entry, written today
   one: { profile: { ...PROFILE, detoxStartDate: day(0) }, journals: JOURNALS.slice(0, 1), sleep: [] },
+  admin: { profile: { ...PROFILE, isAdmin: true }, journals: JOURNALS, sleep: SLEEP },
+  // created by the server with a first password: has to change it before anything else
+  mustChange: { profile: { ...PROFILE, mustChangePassword: true }, journals: [], sleep: [] },
 }
 
+// What the admin page lists. Never anything a user wrote.
+const iso = (ago) => new Date(NOW.getTime() - ago * 86400_000).toISOString()
+const ADMIN_USERS = [
+  { userId: USER_ID, userName: 'Minh', email: 'minh@example.com', emailConfirmed: true, isAdmin: true, createdAt: iso(40), lastActiveAt: iso(0), disabledAt: null, deletableAt: null, entryCount: 10, lastEntryDate: day(0) },
+  { userId: 'user-2', userName: 'lan.tran', email: 'lan.tran@example.com', emailConfirmed: true, isAdmin: false, createdAt: iso(25), lastActiveAt: iso(2), disabledAt: null, deletableAt: null, entryCount: 18, lastEntryDate: day(2) },
+  { userId: 'user-3', userName: 'quang', email: 'quang.nguyen@example.com', emailConfirmed: false, isAdmin: false, createdAt: iso(3), lastActiveAt: null, disabledAt: null, deletableAt: null, entryCount: 0, lastEntryDate: null },
+  { userId: 'user-4', userName: 'hoa_pham', email: 'hoa.pham@example.com', emailConfirmed: true, isAdmin: false, createdAt: null, lastActiveAt: iso(50), disabledAt: iso(12), deletableAt: iso(-18), entryCount: 42, lastEntryDate: day(51) },
+  { userId: 'user-5', userName: 'tuan', email: 'tuan@example.com', emailConfirmed: true, isAdmin: false, createdAt: null, lastActiveAt: iso(90), disabledAt: iso(45), deletableAt: iso(15), entryCount: 3, lastEntryDate: day(95) },
+]
+const ADMIN_AUDIT = [
+  { id: 3, at: iso(12), action: 'LockUser', actorEmail: 'minh@example.com', targetEmail: 'hoa.pham@example.com' },
+  { id: 2, at: iso(20), action: 'SignOutUser', actorEmail: 'minh@example.com', targetEmail: 'lan.tran@example.com' },
+  { id: 1, at: iso(45), action: 'LockUser', actorEmail: 'minh@example.com', targetEmail: 'tuan@example.com' },
+]
+
 const wrapped = (data) => ({ status: 'Success', message: '', data })
+const paged = (items) => wrapped({ items, total: items.length, page: 1, pageSize: 20 })
 
 function answer(method, path, account) {
   if (method !== 'GET') return { status: 400, body: { status: 'Error', message: 'Screenshots are read-only.' } }
@@ -91,6 +111,8 @@ function answer(method, path, account) {
   if (path === `/api/users/${USER_ID}`) return { body: wrapped(account.profile) }
   if (path === `/api/users/${USER_ID}/journals`) return { body: wrapped(account.journals) }
   if (path === `/api/users/${USER_ID}/sleep`) return { body: wrapped(account.sleep) }
+  if (path === '/api/admin/users' && account.profile.isAdmin) return { body: paged(ADMIN_USERS) }
+  if (path === '/api/admin/audit' && account.profile.isAdmin) return { body: paged(ADMIN_AUDIT) }
   const one = path.match(/\/journals\/(\d+)$/)
   const journal = one && account.journals.find((j) => j.journalId === Number(one[1]))
   if (journal) return { body: wrapped(journal) }
@@ -120,6 +142,19 @@ const SCREENS = [
     ready: 'form',
     then: (page) => pushRoute(page, '/verify', { email: PROFILE.email, sent: false }),
   },
+  {
+    name: '15-register-step2',
+    path: '/register',
+    guest: true,
+    ready: 'form',
+    then: async (page) => {
+      await page.fill('input[type=email]', PROFILE.email)
+      await page.fill('input[autocomplete=username]', 'minh')
+      await page.fill('input[type=password]', 'Viet-Nhat-Ky-1')
+      await page.click('button[type=submit]')
+      await page.waitForSelector('input[type=date]')
+    },
+  },
   { name: '04-today', path: '/', ready: '.hero' },
   { name: '05-journal', path: '/journal', ready: '.entry' },
   { name: '06-editor', path: `/journal/${JOURNALS[0].journalId}`, ready: '.editor' },
@@ -142,6 +177,10 @@ const SCREENS = [
     then: (page) => page.fill('.search input', 'leo núi'),
     viewportOnly: true,
   },
+  { name: '16-editor-new', path: '/journal/new', ready: '.editor', data: 'fresh' },
+  { name: '17-admin', path: '/admin', ready: '.admin-user', data: 'admin' },
+  { name: '18-settings-admin', path: '/settings', ready: '.page', data: 'admin', viewportOnly: true },
+  { name: '19-password-change', path: '/', ready: 'form', data: 'mustChange' },
   // States a plain page load does not show: an open dialog, and where the keyboard focus is.
   {
     name: '08-dialog',
@@ -208,11 +247,14 @@ async function agreed(take) {
   throw new Error('Six loads of the same screen gave six different pictures.')
 }
 
-async function shoot(outDir, only) {
+/**
+ * Open every screen, at every width and theme, and hand each to `visit(page, load, screen, vp, theme)`.
+ * `load()` loads the screen from scratch and gives its picture.
+ */
+async function eachScreen(only, visit) {
   if (!existsSync(join(root, 'dist', 'index.html'))) {
     throw new Error('dist/ is missing: run `npm run build` first.')
   }
-  mkdirSync(outDir, { recursive: true })
   const server = await preview({ root, logLevel: 'silent', preview: { port: PORT, strictPort: true, host: '127.0.0.1' } })
   const browser = await launch()
   const base = `http://127.0.0.1:${PORT}`
@@ -249,9 +291,7 @@ async function shoot(outDir, only) {
           for (const screen of SCREENS.filter((s) => !!s.guest === guest)) {
             if (only && !only.some((o) => screen.name.includes(o))) continue
             account = ACCOUNTS[screen.data ?? 'full']
-            const file = `${screen.name}-${vp.width}-${theme}.png`
-            writeFileSync(join(outDir, file), await agreed(() => render(page, base, screen)))
-            console.log(file)
+            await visit(page, () => render(page, base, screen), screen, vp, theme)
           }
           await context.close()
         }
@@ -261,6 +301,185 @@ async function shoot(outDir, only) {
     await browser.close()
     await new Promise((done) => server.httpServer.close(done))
   }
+}
+
+async function shoot(outDir, only) {
+  mkdirSync(outDir, { recursive: true })
+  await eachScreen(only, async (_page, load, screen, vp, theme) => {
+    const file = `${screen.name}-${vp.width}-${theme}.png`
+    writeFileSync(join(outDir, file), await agreed(load))
+    console.log(file)
+  })
+}
+
+// ---------- Audit ----------
+//
+// Four checks on every screen, in the real browser, with the colours as they are finally drawn:
+//   contrast  text under WCAG AA against what is painted behind it (4.5:1, or 3:1 for large text)
+//   touch     on the phone width, something to tap that is smaller than 44 x 44 px
+//   focus     walking the screen with Tab, a stop that shows neither an outline nor a ring
+//   motion    with "reduce motion" asked for, an animation or transition that still runs
+// It reports what it finds and fails if there is anything. A helper, not a proof: it cannot see text
+// on a picture or a gradient, and only looks at the states these screens are loaded in.
+
+const TOUCH = 44
+
+/** Runs in the page. */
+function auditPage({ touch, minTouch }) {
+  const found = []
+  const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
+  /** Any CSS colour (also `color(srgb …)`, which is what color-mix computes to) as [r, g, b, a]. */
+  const rgba = (css) => {
+    canvas.clearRect(0, 0, 1, 1)
+    canvas.fillStyle = '#000'
+    canvas.fillStyle = css
+    canvas.fillRect(0, 0, 1, 1)
+    const [r, g, b, a] = canvas.getImageData(0, 0, 1, 1).data
+    return [r, g, b, a / 255]
+  }
+  const over = (top, under) => top.slice(0, 3).map((c, i) => c * top[3] + under[i] * (1 - top[3]))
+  const lum = (c) => {
+    const [r, g, b] = c.map((v) => {
+      v /= 255
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const name = (el) => {
+    const cls = typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : ''
+    const text = (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30)
+    return `${el.tagName.toLowerCase()}${cls}${text ? ` "${text}"` : ''}`
+  }
+  const visible = (el) => {
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0 && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  }
+  /** What is painted behind `el`: every background from the page up to it, one over the other. */
+  const backdrop = (el) => {
+    const chain = []
+    for (let n = el; n; n = n.parentElement) chain.unshift(n)
+    let bg = [255, 255, 255]
+    let picture = false
+    for (const n of chain) {
+      const cs = getComputedStyle(n)
+      if (cs.backgroundImage !== 'none') picture = true
+      const c = rgba(cs.backgroundColor)
+      if (c[3] > 0) {
+        bg = over(c, bg)
+        if (c[3] === 1 && cs.backgroundImage === 'none') picture = false
+      }
+    }
+    return picture ? null : bg
+  }
+
+  // contrast
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  const seen = new Set()
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement
+    if (!node.nodeValue.trim() || seen.has(el) || !visible(el)) continue
+    seen.add(el)
+    if (el.closest(':disabled, [aria-disabled=true], .sr-only')) continue
+    const bg = backdrop(el)
+    if (!bg) continue
+    const cs = getComputedStyle(el)
+    let fg = rgba(cs.color)
+    for (let n = el; n; n = n.parentElement) fg[3] *= Number(getComputedStyle(n).opacity)
+    const [hi, lo] = [lum(over(fg, bg)), lum(bg)].sort((x, y) => y - x)
+    const ratio = (hi + 0.05) / (lo + 0.05)
+    const size = parseFloat(cs.fontSize)
+    const large = size >= 24 || (size >= 18.66 && Number(cs.fontWeight) >= 700)
+    if (ratio < (large ? 3 : 4.5) - 0.005) found.push(`contrast  ${ratio.toFixed(2)}:1  ${name(el)}`)
+  }
+
+  // touch
+  if (touch) {
+    for (const el of document.querySelectorAll('a[href], button, input, select, textarea, summary, [role=button], [role=radio], [role=slider], [contenteditable=true]')) {
+      if (!visible(el) || el.matches(':disabled')) continue
+      // A link in running text is as tall as its line (WCAG 2.5.8 excepts those).
+      if (el.tagName === 'A' && getComputedStyle(el).display === 'inline' && el.parentElement.textContent.trim() !== el.textContent.trim()) continue
+      // An input drawn inside a bigger box that is itself the thing to tap.
+      const box = el.matches('input, textarea') && el.closest('label, .input-wrap, .search')
+      const r = (box || el).getBoundingClientRect()
+      // A small control may reach further than it is drawn, with an ::after laid over and around it.
+      const after = getComputedStyle(el, '::after')
+      const grow = (side) => (!box && after.content !== 'none' && after.position === 'absolute' ? Math.max(0, -parseFloat(after[side]) || 0) : 0)
+      const [w, h] = [r.width + grow('left') + grow('right'), r.height + grow('top') + grow('bottom')]
+      if (w < minTouch - 0.5 || h < minTouch - 0.5) found.push(`touch  ${Math.round(w)}x${Math.round(h)}  ${name(el)}`)
+    }
+  }
+
+  // motion
+  for (const el of document.querySelectorAll('*')) {
+    const cs = getComputedStyle(el)
+    const secs = (v) => Math.max(...v.split(',').map((x) => parseFloat(x) * (x.trim().endsWith('ms') ? 0.001 : 1)))
+    if (secs(cs.transitionDuration) > 0.011) found.push(`motion  transition ${cs.transitionDuration}  ${name(el)}`)
+    // the spinner keeps turning: it is the only sign that something is loading
+    if (cs.animationName !== 'none' && cs.animationName !== 'spin' && secs(cs.animationDuration) > 0.011) found.push(`motion  animation ${cs.animationName}  ${name(el)}`)
+  }
+  return found
+}
+
+/** Runs in the page: does the element that has the focus show it? */
+async function focusShown() {
+  const el = document.activeElement
+  if (!el || el === document.body) return { end: true }
+  const cls = typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).join('.') : ''
+  const text = (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30)
+  const id = `${el.tagName.toLowerCase()}${cls}${text ? ` "${text}"` : ''}`
+  const look = () => {
+    const own = getComputedStyle(el)
+    const outlined = own.outlineStyle !== 'none' && parseFloat(own.outlineWidth) >= 2
+    // a field shows it on the box around it
+    const ringed = [el, el.parentElement, el.parentElement?.parentElement].some(
+      (n) => n && n.matches(':focus, :focus-within') && n !== document.body && /\b3px\b/.test(getComputedStyle(n).boxShadow),
+    )
+    // the writing sheet marks the text the cursor is in with a bar in the margin
+    const prompt = el.closest('.sheet .prompt')
+    const marked = !!prompt && getComputedStyle(prompt, '::before').opacity === '1'
+    return outlined || ringed || marked
+  }
+  // Read at once, a style that is still changing gives its old value: allow the ring a moment to be drawn.
+  let shown = look()
+  for (let i = 0; i < 10 && !shown; i++) {
+    await new Promise((done) => setTimeout(done, 30))
+    shown = look()
+  }
+  const r = el.getBoundingClientRect()
+  return { id, key: `${id}@${Math.round(r.left + scrollX)},${Math.round(r.top + scrollY)}`, shown }
+}
+
+async function audit(only) {
+  const all = new Map() // finding -> where
+  let screens = 0
+  await eachScreen(only, async (page, load, screen, vp, theme) => {
+    await load()
+    screens++
+    const found = await page.evaluate(auditPage, { touch: vp.mobile, minTouch: TOUCH })
+    // Walk the screen with Tab, from wherever the screen left the focus, until it comes round again
+    // (the focus passes through the browser's own bar once on the way).
+    const stops = new Set()
+    let left = 0
+    let last = ''
+    for (let i = 0; i < 200; i++) {
+      await page.keyboard.press('Tab')
+      const f = await page.evaluate(focusShown)
+      if (f.end && ++left < 2) continue
+      // a date field takes several presses to cross (day, month, year)
+      if (!f.end && f.key === last) continue
+      if (f.end || stops.has(f.key)) break
+      last = f.key
+      stops.add(f.key)
+      if (!f.shown) found.push(`focus  no outline or ring  ${f.id}`)
+    }
+    const where = `${screen.name}-${vp.width}-${theme}`
+    for (const f of new Set(found)) all.set(f, [...(all.get(f) ?? []), where])
+    console.log(`${found.length ? 'FOUND' : 'ok   '}  ${where}  (${stops.size} Tab stops)`)
+  })
+  console.log('')
+  for (const [f, where] of [...all].sort()) console.log(`${f}\n    ${where.length > 4 ? `${where.slice(0, 4).join(', ')} and ${where.length - 4} more` : where.join(', ')}`)
+  console.log(all.size ? `\n${all.size} findings on ${screens} screens.` : `\nNothing found on ${screens} screens.`)
+  process.exitCode = all.size ? 1 : 0
 }
 
 // ---------- Compare ----------
@@ -323,6 +542,9 @@ const args = process.argv.slice(2)
 if (args[0] === '--compare') {
   if (args.length !== 3) throw new Error('Usage: screenshots.mjs --compare <dirA> <dirB>')
   await compare(resolve(args[1]), resolve(args[2]))
+} else if (args[0] === '--audit') {
+  // Further arguments pick screens by name, as below.
+  await audit(args.length > 1 ? args.slice(1) : null)
 } else {
   // Further arguments pick screens by name: `npm run screenshots -- out today journal`.
   await shoot(resolve(args[0] ?? join(root, 'screenshots')), args.length > 1 ? args.slice(1) : null)

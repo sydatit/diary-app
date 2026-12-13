@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Moon } from 'lucide-react'
 import type { Journal } from '../types'
 import { parseDate } from '../lib/date'
+import { MoodFace } from './MoodFace'
 import { useI18n } from '../i18n'
 import { excerpt, levelColor, moodOf, stressLabel, urgeLabel } from '../lib/stats'
 import { bedtimeColor, bedtimeLabel, isBedtime } from '../lib/sleep'
@@ -23,9 +24,7 @@ export function EntryCard({ entry, bedtime }: { entry: Journal; bedtime?: string
         <p className={`entry-notes${text ? '' : ' none'}`}>{text || t('entry.noText')}</p>
         <div className="entry-tags">
           <span className="tag">
-            <span className="tag-emoji" aria-hidden>
-              {mood.emoji}
-            </span>
+            <MoodFace value={mood.value} size={15} />
             {t(mood.label)}
           </span>
           <span className="tag" title={`${t('entry.urgeFull', { n: entry.urgeLevel })} · ${t(urgeLabel(entry.urgeLevel))}`}>

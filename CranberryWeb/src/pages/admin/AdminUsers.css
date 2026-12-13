@@ -154,6 +154,9 @@
   margin-top: 12px;
 }
 @media (max-width: 760px) {
+  .admin-user-actions .btn {
+    height: var(--control);
+  }
   .admin-user {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

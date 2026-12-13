@@ -106,8 +106,8 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .rich-text .tiptap:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--focus);
+  box-shadow: var(--ring);
 }
 .rich-wrap[aria-busy='true'] .tiptap {
   background: var(--bg-soft);
@@ -270,6 +270,18 @@
 }
 
 @media (max-width: 760px) {
+  /* Buttons a finger can hit: 44 px each way, so the bar is 52 px high (EditorToolbar's BAR_ROOM follows). */
+  .rich-toolbar-slot,
+  .rich-toolbar {
+    height: 52px;
+  }
+  .rich-toolbar {
+    padding: 3px;
+  }
+  .rich-toolbar button {
+    width: 44px;
+    height: 44px;
+  }
   /* under the app's own sticky top bar */
   .rich-toolbar-slot {
     top: 66px;

@@ -224,6 +224,10 @@ export const vi: Record<TKey, string> = {
   // ---- Settings ----
   'settings.eyebrow': 'Tài khoản',
   'settings.title': 'Cài đặt',
+  'settings.groupProfile': 'Hồ sơ',
+  'settings.groupDisplay': 'Hiển thị',
+  'settings.groupSecurity': 'Bảo mật',
+  'settings.groupDanger': 'Vùng nguy hiểm',
   'settings.appearance': 'Giao diện',
   'settings.appearanceHint': 'Chế độ tối dịu mắt hơn vào ban đêm. "Hệ thống" sẽ theo thiết bị của bạn.',
   'settings.themeAria': 'Chủ đề',

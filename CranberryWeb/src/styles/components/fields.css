@@ -47,8 +47,11 @@
   border: 0;
   background: transparent;
   color: var(--muted);
-  padding: 0 12px;
-  height: 100%;
+  /* fills the box, borders included: a 44 px square to tap */
+  align-self: stretch;
+  width: var(--control);
+  margin: -1px -1px -1px 0;
+  padding: 0;
   display: grid;
   place-items: center;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
@@ -118,9 +121,13 @@ input::placeholder {
   font-size: 12px;
   transition: all 0.15s;
 }
+/* A rule that is met gets a tick as well as the colour. */
 .rules span.ok {
   background: var(--good-soft);
   color: var(--sage);
+}
+.rules span.ok::before {
+  content: '✓ ';
 }
 
 .alert {

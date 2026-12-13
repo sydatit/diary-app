@@ -222,6 +222,10 @@ export const en = {
   // ---- Settings ----
   'settings.eyebrow': 'Account',
   'settings.title': 'Settings',
+  'settings.groupProfile': 'Profile',
+  'settings.groupDisplay': 'Display',
+  'settings.groupSecurity': 'Security',
+  'settings.groupDanger': 'Danger zone',
   'settings.appearance': 'Appearance',
   'settings.appearanceHint': 'Dark mode is easier on the eyes at night. System follows your device.',
   'settings.themeAria': 'Theme',

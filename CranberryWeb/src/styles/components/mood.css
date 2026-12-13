@@ -1,3 +1,28 @@
+/* ---------- Mood faces (MoodFace.tsx) ---------- */
+/* Strained to calm, the same order as the level colours. The words always say the mood too. */
+.mood-1 {
+  color: var(--rose);
+}
+.mood-2 {
+  color: var(--coral);
+}
+.mood-3 {
+  color: var(--amber);
+}
+.mood-4 {
+  color: var(--olive);
+}
+.mood-5 {
+  color: var(--sage);
+}
+.mood-face {
+  display: block;
+  flex: none;
+}
+.mood-face-fill {
+  fill: color-mix(in srgb, currentColor 14%, transparent);
+}
+
 /* ---------- Mood: five faces in a row ---------- */
 .mood-picker {
   display: flex;
@@ -6,34 +31,41 @@
 .mood {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--control);
+  height: var(--control);
   padding: 0;
   border-radius: 50%;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: border-color 0.15s, background 0.15s;
   -webkit-tap-highlight-color: transparent;
+}
+/* Not chosen: a quiet outline in grey. */
+.mood .mood-face {
+  color: var(--muted);
+  transition: color 0.15s, transform 0.15s;
+}
+.mood .mood-face-fill {
+  fill: none;
 }
 @media (hover: hover) {
   .mood:hover {
-    border-color: var(--accent);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  .mood:hover .mood-face {
+    color: var(--text-2);
   }
 }
-.mood-emoji {
-  font-size: 21px;
-  line-height: 1;
-  filter: grayscale(0.7);
-  opacity: 0.65;
-  transition: filter 0.15s, opacity 0.15s, transform 0.15s;
-}
+/* Chosen: its own colour, filled, on a ring. */
 .mood.active {
   border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--surface);
   box-shadow: 0 0 0 1px var(--accent);
 }
-.mood.active .mood-emoji {
-  filter: none;
-  opacity: 1;
-  transform: scale(1.1);
+.mood.active .mood-face {
+  color: inherit;
+  transform: scale(1.08);
+}
+.mood.active .mood-face-fill {
+  fill: color-mix(in srgb, currentColor 16%, transparent);
 }
