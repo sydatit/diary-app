@@ -1,0 +1,86 @@
+/* ---------- Chart ---------- */
+.chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.chart-grid {
+  stroke: var(--border);
+  stroke-dasharray: 3 4;
+}
+.chart-axis {
+  stroke: var(--border-strong);
+}
+.chart-bar {
+  opacity: 0.85;
+}
+.chart-mood {
+  font-size: 15px;
+}
+.chart-bar.empty {
+  fill: var(--border);
+}
+.chart-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.chart-dot {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.chart-label {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-sans);
+}
+.chart-bedtime {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.chart-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+.chart-line-soft {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+.chart-bed-dot {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.chart-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.lg-urge {
+  background: linear-gradient(90deg, var(--sage), var(--amber), var(--rose));
+}
+.lg-line {
+  height: 2px !important;
+  width: 14px !important;
+  background: var(--accent);
+}

@@ -1,0 +1,110 @@
+/* ---------- Verify email ---------- */
+.verify-intro {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-top: 6px;
+}
+.verify-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.text {
+  color: var(--text);
+}
+.otp {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+.otp input {
+  width: 100%;
+  min-width: 0;
+  height: 56px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 600;
+  font-family: var(--font-serif);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  outline: 0;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.otp input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.otp input:disabled {
+  opacity: 0.6;
+}
+.info {
+  font-size: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--good-soft);
+  color: var(--sage);
+}
+.resend {
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 500;
+}
+.link-btn:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.profile-row .small {
+  overflow-wrap: anywhere;
+}
+.appearance {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.auth-main {
+  position: relative;
+}
+.auth-theme {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  gap: 4px;
+}
+.lang-toggle {
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.danger-zone {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-color: color-mix(in srgb, var(--danger) 25%, var(--border));
+}
+.danger-zone h2 {
+  color: var(--danger);
+}
