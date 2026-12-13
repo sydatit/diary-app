@@ -109,11 +109,36 @@ const SCREENS = [
   { name: '05-journal', path: '/journal', ready: '.entry' },
   { name: '06-editor', path: `/journal/${JOURNALS[0].journalId}`, ready: '.editor' },
   { name: '07-settings', path: '/settings', ready: '.page' },
+  // States a plain page load does not show: an open dialog, and where the keyboard focus is.
+  {
+    name: '08-dialog',
+    path: `/journal/${JOURNALS[0].journalId}`,
+    ready: '.editor',
+    then: async (page) => {
+      await page.click('.page-head .danger-text')
+      await page.waitForSelector('[role=dialog]')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+    },
+    viewportOnly: true,
+  },
+  {
+    name: '09-focus',
+    path: '/journal',
+    ready: '.entry',
+    then: async (page) => {
+      // skip link, then on into the navigation
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+    },
+    viewportOnly: true,
+  },
 ]
 
 /** Screenshot once the page has stopped changing (late fonts, focus rings, transitions). */
-async function settled(page) {
-  const take = () => page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' })
+async function settled(page, fullPage = true) {
+  const take = () => page.screenshot({ fullPage, animations: 'disabled', caret: 'hide' })
   let last = await take()
   for (let i = 0; i < 20; i++) {
     await page.waitForTimeout(150)
@@ -133,7 +158,7 @@ async function render(page, base, screen) {
   // that came with the data) would otherwise change the picture from run to run.
   await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load().catch(() => null))))
   await page.evaluate(() => document.fonts.ready)
-  return settled(page)
+  return settled(page, !screen.viewportOnly)
 }
 
 /**

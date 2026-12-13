@@ -2,7 +2,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(20, 12, 8, 0.4);
+  background: rgba(20, 12, 8, 0.45);
   backdrop-filter: blur(3px);
   display: grid;
   place-items: center;
@@ -10,14 +10,28 @@
   z-index: 50;
   animation: fade 0.15s ease;
 }
+:root[data-theme='dark'] .modal-backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
 .modal {
   width: 100%;
   max-width: 420px;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   background: var(--surface);
-  border-radius: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   padding: 26px;
   box-shadow: var(--shadow-lg);
   animation: pop 0.18s ease;
+}
+/* The dialog takes the focus when it opens; the ring belongs on its buttons, not on the box. */
+.modal:focus {
+  outline: 0;
+}
+.modal h3 {
+  font-size: 20px;
 }
 .modal-body {
   margin-top: 10px;
@@ -25,6 +39,7 @@
 .modal-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 24px;
 }
@@ -37,5 +52,21 @@
   from {
     opacity: 0;
     transform: scale(0.96) translateY(6px);
+  }
+}
+@media (max-width: 480px) {
+  .modal {
+    padding: 22px 20px 20px;
+  }
+  /* Two thumb-sized buttons side by side, the main one on the right. */
+  .modal-actions > .btn {
+    flex: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal,
+  .toast {
+    animation: none;
   }
 }

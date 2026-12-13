@@ -6,26 +6,37 @@
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
   z-index: 60;
   pointer-events: none;
 }
 .toast {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  padding: 11px 18px;
-  border-radius: 999px;
+  max-width: 100%;
+  padding: 12px 18px 12px 14px;
+  /* a pill for one line, still tidy when a long message wraps */
+  border-radius: 22px;
   background: var(--text);
   color: var(--bg);
   font-size: 14px;
   font-weight: 500;
+  line-height: 1.45;
   box-shadow: var(--shadow-lg);
   animation: pop 0.2s ease;
 }
+.toast svg {
+  flex: none;
+  margin-top: 1px;
+}
+/* Icons sit on the inverted background, so they take the other theme's tone of the colour. */
 .toast-success svg {
-  color: var(--sage);
+  color: var(--leaf);
 }
 .toast-error svg {
-  color: var(--coral);
+  color: color-mix(in srgb, var(--coral) 70%, var(--bg));
 }

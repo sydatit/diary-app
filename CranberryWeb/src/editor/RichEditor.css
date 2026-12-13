@@ -83,9 +83,6 @@
   overflow-wrap: anywhere;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.rich-wrap.has-addon .tiptap {
-  padding-bottom: 54px;
-}
 .rich-text .tiptap:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
@@ -167,9 +164,99 @@
   pointer-events: none;
 }
 
+/* ---------- On the writing sheet ---------- */
+/*
+ * There the four texts read as one page: no box around each, serif type, and the toolbar is the
+ * sheet's top edge rather than a floating bar.
+ */
+.sheet .rich-toolbar-slot {
+  top: 0;
+  margin: 0 -12px -8px;
+}
+.sheet .rich-toolbar:not(.is-docked) {
+  padding: 5px 0;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.sheet .prompt {
+  position: relative;
+  gap: 6px;
+}
+/* Which text the cursor is in: a mark in the margin and the heading in the accent colour. */
+.sheet .prompt::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 2px;
+  left: -16px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.sheet .prompt:focus-within::before {
+  opacity: 1;
+}
+.sheet .prompt:focus-within .prompt-head > label {
+  color: var(--accent);
+}
+.sheet .rich-text .tiptap {
+  min-height: 60px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-serif);
+  font-size: 17.5px;
+  line-height: 1.7;
+}
+.sheet .rich-text .tiptap:focus {
+  box-shadow: none;
+}
+/* Lora has no bold here; its semibold is the emphasis. */
+.sheet .rich-text .tiptap strong {
+  font-weight: 600;
+}
+.sheet .rich-text .tiptap > * + * {
+  margin-top: 0.3em;
+}
+.sheet .rich-text .tiptap blockquote {
+  border-left-color: color-mix(in srgb, var(--amber) 55%, var(--border-strong));
+}
+.sheet .rich-text .tiptap p.is-editor-empty:first-child::before {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.95;
+}
+/* Locked while a voice note is being written into it. */
+.sheet .rich-wrap[aria-busy='true'] .tiptap {
+  background: var(--bg-soft);
+  box-shadow: 0 0 0 8px var(--bg-soft);
+  border-radius: 2px;
+  color: var(--text-2);
+}
+.sheet .voice-mic {
+  box-shadow: none;
+}
+/* Below the microphone, not above: above is the toolbar. */
+.sheet .voice-error {
+  top: calc(100% + 8px);
+  bottom: auto;
+  z-index: 5;
+}
+
 @media (max-width: 760px) {
   /* under the app's own sticky top bar */
   .rich-toolbar-slot {
     top: 66px;
+  }
+  .sheet .rich-toolbar-slot {
+    top: calc(57px + env(safe-area-inset-top));
+    margin: 0 -10px -6px;
+  }
+  .sheet .prompt::before {
+    left: -11px;
   }
 }

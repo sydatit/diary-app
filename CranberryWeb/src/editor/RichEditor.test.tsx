@@ -113,6 +113,35 @@ describe('toolbar', () => {
     expect(tool(name)).toHaveAttribute('aria-pressed', 'false')
   })
 
+  // After "select all" the selection also holds the empty line the editor keeps after a list or a quote.
+  it.each([
+    ['Heading', '## một\n\n## hai'],
+    ['Bullet list', '- một\n- hai'],
+    ['Numbered list', '1. một\n2. hai'],
+    ['To-do list', '- [ ] một\n- [ ] hai'],
+    ['Quote', '> một\n>\n> hai'],
+  ])('%s lights up after select-all, and turns off again (regression)', async (name, markdown) => {
+    show({ initial: 'một\nhai' })
+    act(() => void editor.commands.selectAll())
+    await press(name)
+    expect(handle.current!.markdown()).toBe(markdown)
+    expect(tool(name)).toHaveAttribute('aria-pressed', 'true')
+    for (const other of ['Heading', 'Bullet list', 'Numbered list', 'To-do list', 'Quote'].filter((n) => n !== name)) {
+      expect(tool(other), other).toHaveAttribute('aria-pressed', 'false')
+    }
+
+    act(() => void editor.commands.selectAll())
+    await press(name)
+    expect(handle.current!.markdown()).toBe('một\n\nhai')
+    expect(tool(name)).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('a block button stays off when only part of the selected text is in such a block', async () => {
+    show({ initial: '- một\n\nhai', format: 'md' })
+    act(() => void editor.commands.selectAll())
+    expect(tool('Bullet list')).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('undoes and redoes', async () => {
     show({ initial: 'chữ' })
     expect(tool('Undo')).toBeDisabled()

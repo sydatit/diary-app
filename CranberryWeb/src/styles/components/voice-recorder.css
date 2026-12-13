@@ -1,15 +1,4 @@
-/* ---------- Voice recorder (inside a textarea) ---------- */
-.textarea-wrap {
-  position: relative;
-}
-.textarea-wrap.has-addon textarea {
-  padding-bottom: 54px;
-}
-.textarea-addon {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-}
+/* ---------- Voice recorder (beside the heading of a text) ---------- */
 .voice-mic-wrap {
   position: relative;
   display: flex;
