@@ -90,6 +90,13 @@ builder.Services.AddAuthentication(options =>
         return;
       }
 
+      // Locking changes the stamp too; this also covers a token handed out while the account is locked.
+      if (user.DisabledAt != null)
+      {
+        context.Fail("Account is locked.");
+        return;
+      }
+
       if (user.MustChangePassword) context.HttpContext.Items[PasswordChangeGate.ItemKey] = true;
 
       await ActivityTracker.TouchAsync(context.HttpContext.RequestServices, user);

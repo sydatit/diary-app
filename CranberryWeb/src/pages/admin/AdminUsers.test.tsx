@@ -10,7 +10,7 @@ import { renderApp, signedIn } from '../../test/render'
 import type { AdminUser } from '../../types'
 
 vi.mock('../../api/users', () => ({ usersApi: { profile: vi.fn() } }))
-vi.mock('../../api/admin', () => ({ adminApi: { users: vi.fn() } }))
+vi.mock('../../api/admin', () => ({ adminApi: { users: vi.fn(), lock: vi.fn(), unlock: vi.fn(), signOut: vi.fn() } }))
 const users = vi.mocked(usersApi)
 const admin = vi.mocked(adminApi)
 
@@ -110,6 +110,101 @@ describe('admin user list', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/'))
     expect(screen.getByTestId('location')).not.toHaveTextContent('/admin')
     expect(admin.users).not.toHaveBeenCalled()
+  })
+})
+
+describe('locking, unlocking and signing an account out', () => {
+  const LAN = account({ userId: 'a', userName: 'Lan', email: 'lan@example.com' })
+  const GONE = account({ userId: 'd', userName: 'Gone', email: 'gone@example.com', disabledAt: '2026-12-01T12:00:00Z' })
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    signedIn()
+    users.profile.mockResolvedValue({ ...ME, isAdmin: true })
+  })
+
+  const actions = (email: string) => within(screen.getByRole('group', { name: `Actions for ${email}` }))
+
+  it('locks an account only after the dialog is confirmed, then reads the list again', async () => {
+    const user = userEvent.setup()
+    admin.users.mockResolvedValue(page([LAN]))
+    admin.lock.mockResolvedValue(undefined)
+    renderApp(<AdminUsers />, { route: '/admin' })
+    await screen.findAllByRole('listitem')
+
+    await user.click(actions('lan@example.com').getByRole('button', { name: 'Lock' }))
+    const dialog = screen.getByRole('dialog', { name: 'Lock this account?' })
+    expect(within(dialog).getByText(/lan@example.com will be signed out on every device/)).toBeInTheDocument()
+    expect(admin.lock).not.toHaveBeenCalled()
+
+    // Backing out changes nothing.
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(admin.lock).not.toHaveBeenCalled()
+
+    admin.users.mockResolvedValue(page([{ ...LAN, disabledAt: '2026-12-13T02:00:00Z' }]))
+    await user.click(actions('lan@example.com').getByRole('button', { name: 'Lock' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Lock' }))
+
+    expect(admin.lock).toHaveBeenCalledWith('a')
+    expect(await screen.findByText('Account locked.')).toBeInTheDocument()
+    expect(await actions('lan@example.com').findByRole('button', { name: 'Unlock' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('a locked account says since when, and can be unlocked but not signed out', async () => {
+    const user = userEvent.setup()
+    admin.users.mockResolvedValue(page([GONE]))
+    admin.unlock.mockResolvedValue(undefined)
+    renderApp(<AdminUsers />, { route: '/admin' })
+    await screen.findAllByRole('listitem')
+
+    const row = actions('gone@example.com')
+    expect(row.getByText('Locked since Dec 1, 2026')).toBeInTheDocument()
+    expect(row.queryByRole('button', { name: 'Lock' })).not.toBeInTheDocument()
+    expect(row.queryByRole('button', { name: 'Sign out everywhere' })).not.toBeInTheDocument()
+
+    await user.click(row.getByRole('button', { name: 'Unlock' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Unlock this account?' })).getByRole('button', { name: 'Unlock' }))
+    expect(admin.unlock).toHaveBeenCalledWith('d')
+    expect(await screen.findByText('Account unlocked.')).toBeInTheDocument()
+  })
+
+  it('signs an account out on every device', async () => {
+    const user = userEvent.setup()
+    admin.users.mockResolvedValue(page([LAN]))
+    admin.signOut.mockResolvedValue(undefined)
+    renderApp(<AdminUsers />, { route: '/admin' })
+    await screen.findAllByRole('listitem')
+
+    await user.click(actions('lan@example.com').getByRole('button', { name: 'Sign out everywhere' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Sign out on every device?' })).getByRole('button', { name: 'Sign out everywhere' }))
+    expect(admin.signOut).toHaveBeenCalledWith('a')
+    expect(await screen.findByText('Signed out on every device.')).toBeInTheDocument()
+  })
+
+  it('offers nothing on the admin\'s own row', async () => {
+    admin.users.mockResolvedValue(page([account({ userId: 'u1', userName: 'An', email: 'an@example.com', isAdmin: true }), LAN]))
+    renderApp(<AdminUsers />, { route: '/admin' })
+    const rows = await screen.findAllByRole('listitem')
+
+    expect(within(rows[0]).getByText('You')).toBeInTheDocument()
+    expect(within(rows[0]).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(rows[1]).getByRole('button', { name: 'Lock' })).toBeInTheDocument()
+  })
+
+  it('keeps the dialog open and says why when the API refuses', async () => {
+    const user = userEvent.setup()
+    admin.users.mockResolvedValue(page([LAN]))
+    admin.lock.mockRejectedValue(new ApiError(400, 'You cannot lock your own account.', { code: 'CannotLockSelf' }))
+    renderApp(<AdminUsers />, { route: '/admin' })
+    await screen.findAllByRole('listitem')
+
+    await user.click(actions('lan@example.com').getByRole('button', { name: 'Lock' }))
+    const dialog = screen.getByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Lock' }))
+    expect(await within(dialog).findByText('You cannot lock your own account.')).toBeInTheDocument()
+    expect(admin.users).toHaveBeenCalledTimes(1)
   })
 })
 

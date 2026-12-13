@@ -8,4 +8,9 @@ export const adminApi = {
     if (search.trim()) query.set('search', search.trim())
     return (await api<Wrapped<AdminUserPage>>(`/api/admin/users?${query}`)).data
   },
+  /** The account can no longer sign in and is signed out everywhere, until it is unlocked. */
+  lock: (userId: string) => api(`/api/admin/users/${encodeURIComponent(userId)}/lock`, { method: 'POST' }),
+  unlock: (userId: string) => api(`/api/admin/users/${encodeURIComponent(userId)}/unlock`, { method: 'POST' }),
+  /** Signs the account out on every device; it can sign in again. */
+  signOut: (userId: string) => api(`/api/admin/users/${encodeURIComponent(userId)}/signout`, { method: 'POST' }),
 }

@@ -1,22 +1,33 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Search, ShieldCheck, Users } from 'lucide-react'
+import { Lock, LockOpen, LogOut, Search, ShieldCheck, Users } from 'lucide-react'
 import { adminApi } from '../../api/admin'
 import { useAuth } from '../../auth/AuthContext'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
+import { Modal } from '../../components/Modal'
 import { Spinner } from '../../components/Spinner'
+import { useToast } from '../../components/Toast'
 import { parseDate } from '../../lib/date'
-import { errorText, useI18n } from '../../i18n'
-import type { AdminUserPage } from '../../types'
+import { errorText, useI18n, type TKey } from '../../i18n'
+import type { AdminUser, AdminUserPage } from '../../types'
 import './AdminUsers.css'
 
 const PAGE_SIZE = 20
 
+type Action = 'lock' | 'unlock' | 'signOut'
+/** For each thing an admin can do to an account: what the dialog asks, and what is said once it is done. */
+const ACTIONS: Record<Action, { title: TKey; text: TKey; confirm: TKey; done: TKey; danger?: boolean; run: (userId: string) => Promise<unknown> }> = {
+  lock: { title: 'admin.lockTitle', text: 'admin.lockText', confirm: 'admin.lock', done: 'admin.locked', danger: true, run: adminApi.lock },
+  unlock: { title: 'admin.unlockTitle', text: 'admin.unlockText', confirm: 'admin.unlock', done: 'admin.unlocked', run: adminApi.unlock },
+  signOut: { title: 'admin.signOutTitle', text: 'admin.signOutText', confirm: 'admin.signOut', done: 'admin.signedOut', run: adminApi.signOut },
+}
+
 export default function AdminUsers() {
-  const { profile } = useAuth()
+  const { profile, userId } = useAuth()
   const { t, fmt } = useI18n()
+  const toast = useToast()
   const [input, setInput] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -24,6 +35,12 @@ export default function AdminUsers() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const isAdmin = !!profile?.isAdmin
+  // Bumped to read the list again after something was changed.
+  const [version, setVersion] = useState(0)
+  // The action waiting for a yes or no in the dialog.
+  const [asking, setAsking] = useState<{ action: Action; user: AdminUser } | null>(null)
+  const [acting, setActing] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   // Search a moment after the typing stops, and start again from the first page.
   useEffect(() => {
@@ -54,7 +71,7 @@ export default function AdminUsers() {
     return () => {
       cancelled = true
     }
-  }, [isAdmin, search, page, t])
+  }, [isAdmin, search, page, version, t])
 
   // The API refuses anyway; this only spares a non-admin an empty page.
   if (!isAdmin) return <Navigate to="/" replace />
@@ -66,6 +83,25 @@ export default function AdminUsers() {
   const entryDay = (date: string | null) => {
     const d = parseDate(date)
     return d ? fmt.medium(d) : t('admin.never')
+  }
+  const ask = (action: Action, user: AdminUser) => {
+    setActionError(null)
+    setAsking({ action, user })
+  }
+  async function confirmAction() {
+    if (!asking) return
+    setActing(true)
+    setActionError(null)
+    try {
+      await ACTIONS[asking.action].run(asking.user.userId)
+      toast(t(ACTIONS[asking.action].done))
+      setAsking(null)
+      setVersion((v) => v + 1)
+    } catch (err) {
+      setActionError(errorText(err, t, 'admin.actionFailed'))
+    } finally {
+      setActing(false)
+    }
   }
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
 
@@ -106,6 +142,7 @@ export default function AdminUsers() {
                 <div className="admin-user-who">
                   <div className="admin-user-name">
                     <span>{u.userName}</span>
+                    {u.userId === userId && <span className="pill pill-muted">{t('admin.badgeYou')}</span>}
                     {u.isAdmin && <span className="pill pill-good">{t('admin.badgeAdmin')}</span>}
                     {!u.emailConfirmed && <span className="pill pill-muted">{t('admin.badgeUnverified')}</span>}
                     {u.disabledAt && <span className="pill pill-warn">{t('admin.badgeLocked')}</span>}
@@ -126,6 +163,26 @@ export default function AdminUsers() {
                   <dt>{t('admin.created')}</dt>
                   <dd>{u.createdAt ? day(u.createdAt) : t('admin.unknown')}</dd>
                 </dl>
+                {/* Nothing to do to oneself here: signing out everywhere is in Settings, and nobody locks themself. */}
+                {u.userId !== userId && (
+                  <div className="admin-user-actions" role="group" aria-label={t('admin.actionsFor', { email: u.email })}>
+                    {u.disabledAt && <span className="admin-user-state">{t('admin.lockedSince', { date: day(u.disabledAt) })}</span>}
+                    {!u.disabledAt && (
+                      <Button variant="ghost" icon={<LogOut size={15} />} onClick={() => ask('signOut', u)}>
+                        {t('admin.signOut')}
+                      </Button>
+                    )}
+                    {u.disabledAt ? (
+                      <Button variant="secondary" icon={<LockOpen size={15} />} onClick={() => ask('unlock', u)}>
+                        {t('admin.unlock')}
+                      </Button>
+                    ) : (
+                      <Button variant="secondary" icon={<Lock size={15} />} onClick={() => ask('lock', u)}>
+                        {t('admin.lock')}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -143,6 +200,25 @@ export default function AdminUsers() {
           )}
         </>
       ) : null}
+
+      <Modal
+        open={!!asking}
+        title={asking ? t(ACTIONS[asking.action].title) : ''}
+        onClose={() => !acting && setAsking(null)}
+        actions={
+          <>
+            <Button variant="secondary" disabled={acting} onClick={() => setAsking(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button variant={asking && ACTIONS[asking.action].danger ? 'danger' : 'primary'} loading={acting} onClick={confirmAction}>
+              {asking ? t(ACTIONS[asking.action].confirm) : ''}
+            </Button>
+          </>
+        }
+      >
+        {asking && <p className="muted">{t(ACTIONS[asking.action].text, { email: asking.user.email })}</p>}
+        <Alert>{actionError}</Alert>
+      </Modal>
     </div>
   )
 }

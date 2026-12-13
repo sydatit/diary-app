@@ -122,6 +122,8 @@ public class UsersController : ControllerBase
     switch (result)
     {
       case VerifyResult.Success:
+        // The email is verified either way, but a locked account gets no token.
+        if (user.DisabledAt != null) return AccountDisabled();
         return Ok(new { status = "Success", message = "Email verified.", token = await CreateTokenAsync(user), userId = user.Id });
       case VerifyResult.AlreadyVerified:
         // Never hand out a token here: the code was not checked.
@@ -187,6 +189,9 @@ public class UsersController : ControllerBase
         });
       }
 
+      // Said only to someone who gave the right password, so it tells a stranger nothing about the account.
+      if (user.DisabledAt != null) return AccountDisabled();
+
       return Ok(new { status = "Success", message = $"{userInfo.Email} signed in.", token = await CreateTokenAsync(user), userId = user.Id });
     }
 
@@ -237,6 +242,9 @@ public class UsersController : ControllerBase
 
     return Ok(new { status = "Success", message = "Password changed.", token = await CreateTokenAsync(user), userId = user.Id });
   }
+
+  private IActionResult AccountDisabled() =>
+    StatusCode(403, new { status = "Error", code = "AccountDisabled", message = "This account has been locked. Please contact the administrator." });
 
   private IActionResult LockedOut(ApplicationUser user)
   {
