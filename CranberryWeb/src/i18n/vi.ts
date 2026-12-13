@@ -285,4 +285,16 @@ export const vi: Record<TKey, string> = {
   'admin.pageOf': 'Trang {page} / {pages}',
   'admin.settingsHint': 'Xem danh sách tài khoản.',
   'admin.open': 'Mở trang quản trị',
+
+  'rich.toolbar': 'Định dạng',
+  'rich.heading': 'Tiêu đề',
+  'rich.bold': 'In đậm',
+  'rich.italic': 'In nghiêng',
+  'rich.strike': 'Gạch ngang',
+  'rich.bullets': 'Gạch đầu dòng',
+  'rich.numbers': 'Đánh số',
+  'rich.tasks': 'Việc cần làm',
+  'rich.quote': 'Trích dẫn',
+  'rich.undo': 'Hoàn tác',
+  'rich.redo': 'Làm lại',
 }
