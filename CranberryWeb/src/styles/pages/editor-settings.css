@@ -149,9 +149,12 @@
   font-weight: 400;
   white-space: nowrap;
 }
-.eyebrow > .save-status::before {
-  content: '·';
-  margin: 0 4px 0 2px;
+/* Beside "New reflection"; on a narrow screen a long status goes under it. */
+.editor-page .eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
 }
 .save-status.is-offline,
 .save-status.is-clash,
@@ -168,9 +171,4 @@
 .autosave-note {
   font-size: var(--text-sm);
   color: var(--muted);
-}
-@media (max-width: 640px) {
-  .eyebrow > .save-status.is-offline {
-    white-space: normal;
-  }
 }

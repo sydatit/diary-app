@@ -70,7 +70,9 @@
   place-items: center;
   margin-left: auto;
   padding: 0 8px 0 10px;
-  background: linear-gradient(to right, transparent, var(--surface) 8px);
+  background: var(--surface);
+  /* A status, not one more button: set apart from them by a rule. */
+  box-shadow: -1px 0 0 var(--border);
 }
 .rich-toolbar-end:empty {
   display: none;
