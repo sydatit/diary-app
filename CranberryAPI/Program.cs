@@ -85,7 +85,10 @@ builder.Services.AddAuthentication(options =>
       if (user == null || user.SecurityStamp != stamp)
       {
         context.Fail("Token has been revoked.");
+        return;
       }
+
+      await ActivityTracker.TouchAsync(context.HttpContext.RequestServices, user);
     }
   };
 });

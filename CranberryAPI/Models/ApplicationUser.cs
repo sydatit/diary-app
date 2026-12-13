@@ -16,6 +16,12 @@ public class ApplicationUser : IdentityUser
   [JsonIgnore] public DateTime? EmailCodeSentAt { get; set; }
   [JsonIgnore] public int EmailCodeAttempts { get; set; }
 
+  // Account bookkeeping (for the admin user list). All UTC.
+  [JsonIgnore] public DateTime? CreatedAt { get; set; }      // null on accounts made before this was recorded
+  [JsonIgnore] public DateTime? LastActiveAt { get; set; }   // last authenticated request, written at most once an hour
+  [JsonIgnore] public DateTime? DisabledAt { get; set; }     // set while an admin has locked the account
+  [JsonIgnore] public bool MustChangePassword { get; set; }  // true until a seeded account picks its own password
+
   [JsonIgnore]
   public List<Journal> Journals { get; set; }
 }

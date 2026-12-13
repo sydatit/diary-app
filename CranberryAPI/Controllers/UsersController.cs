@@ -93,6 +93,7 @@ public class UsersController : ControllerBase
         Email = email,
         UserName = dto.UserName.Trim(),
         EmailConfirmed = false,
+        CreatedAt = DateTime.UtcNow,
       };
       ApplyHabits(user, dto.DetoxStartDate, dto.BaselinePickups, dto.DailyPickupGoal);
 
