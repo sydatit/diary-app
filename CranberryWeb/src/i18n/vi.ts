@@ -399,4 +399,6 @@ export const vi: Record<TKey, string> = {
   'rich.quote': 'Trích dẫn',
   'rich.undo': 'Hoàn tác',
   'rich.redo': 'Làm lại',
+  'rich.slash': 'Chèn khối',
+  'rich.selection': 'Định dạng chữ đã chọn',
 }

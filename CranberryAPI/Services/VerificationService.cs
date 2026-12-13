@@ -51,7 +51,7 @@ public class VerificationService : IVerificationService
     // Don't email a code that wasn't saved: it could never be verified.
     EnsureSaved(await _userManager.UpdateAsync(user));
 
-    await _email.SendAsync(user.Email, "Your Unplug verification code", PlainBody(user.UserName, code), HtmlBody(user.UserName, code));
+    await _email.SendAsync(user.Email, "Mã xác minh email Unplug", PlainBody(user.UserName, code), HtmlBody(user.UserName, code));
   }
 
   public async Task<VerifyResult> VerifyAsync(ApplicationUser user, string code)
@@ -98,12 +98,15 @@ public class VerificationService : IVerificationService
     return Convert.ToHexString(bytes);
   }
 
+  // In Vietnamese, like the password reset email (PasswordResetService): the two are one family.
   private static string PlainBody(string name, string code) =>
-$@"Hi {name},
+$@"Chào {name},
 
-Your Unplug verification code is: {code}
+Mã xác minh email Unplug của bạn là: {code}
 
-It expires in {CodeLifetimeMinutes} minutes. If you didn't create an Unplug account, you can ignore this email.
+Nhập mã này ở màn xác minh email trong Unplug để kích hoạt tài khoản.
+
+Mã hết hạn sau {CodeLifetimeMinutes} phút. Nếu bạn không tạo tài khoản Unplug, hãy bỏ qua thư này.
 
 — Unplug";
 
@@ -112,16 +115,16 @@ It expires in {CodeLifetimeMinutes} minutes. If you didn't create an Unplug acco
     string safeName = System.Net.WebUtility.HtmlEncode(name);
     string spaced = string.Join("&nbsp;", code.ToCharArray());
     return $@"<!doctype html>
-<html><body style=""margin:0;background:#f6f3ee;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#2a2420"">
+<html lang=""vi""><body style=""margin:0;background:#f6f3ee;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#2a2420"">
   <table role=""presentation"" width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""padding:40px 16px"">
     <tr><td align=""center"">
       <table role=""presentation"" width=""100%"" cellpadding=""0"" cellspacing=""0"" style=""max-width:460px;background:#ffffff;border:1px solid #ebe4d9;border-radius:16px;padding:36px 32px"">
         <tr><td style=""font-family:Georgia,serif;font-size:22px;font-weight:600;color:#2f6f62;padding-bottom:24px"">Unplug</td></tr>
-        <tr><td style=""font-size:15px;line-height:1.6;padding-bottom:20px"">Hi {safeName},<br>Use this code to verify your email and activate your account.</td></tr>
+        <tr><td style=""font-size:15px;line-height:1.6;padding-bottom:20px"">Chào {safeName},<br>Dùng mã này để xác minh email và kích hoạt tài khoản Unplug của bạn.</td></tr>
         <tr><td align=""center"" style=""padding:8px 0 24px"">
           <div style=""display:inline-block;background:#eaf3f0;border-radius:12px;padding:16px 28px;font-size:32px;font-weight:600;letter-spacing:4px;color:#2f6f62;font-family:Menlo,Consolas,monospace"">{spaced}</div>
         </td></tr>
-        <tr><td style=""font-size:13px;line-height:1.6;color:#958a7f"">This code expires in {CodeLifetimeMinutes} minutes. If you didn't create an Unplug account, you can safely ignore this email.</td></tr>
+        <tr><td style=""font-size:13px;line-height:1.6;color:#958a7f"">Mã hết hạn sau {CodeLifetimeMinutes} phút. Nếu bạn không tạo tài khoản Unplug, hãy bỏ qua thư này.</td></tr>
       </table>
     </td></tr>
   </table>

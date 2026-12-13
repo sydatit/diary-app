@@ -1,6 +1,6 @@
 # Kế hoạch: làm lại giao diện, trang admin, ô soạn thảo kiểu Notion
 
-Trạng thái: **đã chốt các quyết định** (2026-12-13), xem mục 7. Đang làm G1 và G2.
+Trạng thái: **đã làm xong toàn bộ** G1–G8, A1–A9, E1–E9 (2026-12-13). Kết quả, chỗ làm khác kế hoạch và việc còn lại: xem mục 8. Các mục 1–7 giữ nguyên như lúc lập kế hoạch (mục 1 tả hiện trạng *trước* khi làm).
 
 Ba việc người dùng yêu cầu:
 
@@ -327,3 +327,48 @@ Tổng cộng 26 PR nhỏ. Có thể dừng sau bất kỳ bước nào mà app 
 | 6 | Admin xoá tài khoản | **Phải khoá trước.** Khoá đủ 30 ngày (cấu hình được) mới xoá hẳn được. |
 | 7 | Thứ tự | Theo mục 5, xen kẽ ba mạch. |
 | 8 | Phông chữ | **Tự chứa trong app**, bỏ Google Fonts. |
+
+---
+
+## 8. Kết quả và việc còn lại (2026-12-13)
+
+### 8.1 Đã xong
+
+| Mạch | Bước | Ghi chú |
+| --- | --- | --- |
+| Giao diện | G1 ✅ G2 ✅ G3 ✅ G4 ✅ G5 ✅ G6 ✅ G7 ✅ G8 ✅ | Hướng A cho sáng, C cho tối; phông tự chứa; mặt tâm trạng vẽ SVG. |
+| Admin | A1 ✅ A2 ✅ A3 ✅ A4 ✅ A5 ✅ A6 ✅ A7 ✅ A8 ✅ A9 ✅ | Kể cả quên mật khẩu tự phục vụ và hai nút gửi thư của admin. |
+| Editor | E1 ✅ E2 ✅ E3 ✅ E4 ✅ E5 ✅ E6 ✅ E7 ✅ E8 ✅ E9 ✅ | TipTap + Markdown, đúng lựa chọn ban đầu. |
+| Ngoài kế hoạch | Tự động lưu ✅ | Màn viết tự lưu khi gõ, có nháp trên máy và hộp chọn khi bản trên máy chủ khác bản đang gõ. |
+
+### 8.2 Chỗ làm khác kế hoạch
+
+- **Thanh nổi khi bôi đen (E8) chỉ bật trên máy tính** (thiết bị có chuột: `(hover: hover) and (pointer: fine)`). Trên điện thoại, bôi đen chữ làm hệ điều hành hiện menu riêng (sao chép / dán / tra cứu) đúng chỗ thanh nổi sẽ nằm: phía trên vùng chọn, hoặc phía dưới khi hết chỗ. Trang web không nhìn thấy, không dời được menu đó và không biết nó nằm bên nào, nên hai thanh sẽ đè nhau. Trên điện thoại ba nút đậm / nghiêng / gạch ngang vốn đã có trên thanh công cụ dính trên bàn phím. Lý do cũng ghi ở `src/editor/SelectionBar.tsx`.
+- **Menu `/` có năm khối**: tiêu đề, gạch đầu dòng, đánh số, việc cần làm, trích dẫn. Chỉ mở khi `/` vừa được gõ ở đầu dòng hoặc sau khoảng trắng (`1/2`, `km/h`, `và/hoặc`, `http://` không mở), không mở khi chỉ đặt con trỏ cạnh một dấu `/` có sẵn. Lọc không phân biệt dấu, nên mọi trạng thái gõ dở của Telex / VNI vẫn tìm ra. Khi bộ gõ đang ghép chữ, phím Enter thuộc về bộ gõ, không chọn mục trong menu.
+- **`AutoTextarea` đã bị bỏ từ E5**, E9 không còn gì để xoá. Trang `/lab/editor` đã bỏ.
+- **CSP đặt ở `CranberryWeb/nginx.conf`.** Để không cần `'unsafe-inline'` cho script và thẻ `<style>`:
+  - đoạn script chọn giao diện sáng/tối trong `index.html` chuyển thành file `public/theme-init.js`;
+  - TipTap không còn tự chèn thẻ `<style>` (`injectCSS: false`); các luật đó nằm trong `src/editor/RichEditor.css`, **nâng cấp TipTap thì phải so lại**.
+  - Có một ngoại lệ: `style-src-attr 'unsafe-inline'` (chỉ thuộc tính `style=""`, không phải thẻ `<style>`). Thiếu nó thì dán chữ có định dạng từ nơi khác vào editor sẽ mất đậm / nghiêng, vì editor đọc định dạng từ thuộc tính `style` của nội dung dán (đã thử cả hai cách trên Chrome).
+  - Kiểm bằng `npm run screenshots -- --csp <url>` trên image nginx thật; cách chạy ghi ở đầu mục "Content-Security-Policy" trong `scripts/screenshots.mjs`. Lệnh này chạy tay, không chạy trong CI.
+- **Thư xác minh email viết bằng tiếng Việt**, cùng mẫu với thư đặt lại mật khẩu.
+
+### 8.3 Chưa kiểm được trên máy chủ, cần thử trên máy thật
+
+- Menu `/` trên iPhone Safari và Android Chrome với bàn phím Telex / VNI và Gboard: mở, lọc khi gõ có dấu, chạm để chọn, vị trí menu khi bàn phím đang mở (menu lật lên trên dòng đang gõ nếu phía dưới hết chỗ). Chrome headless chỉ giả lập được việc ghép chữ, không giả lập được bàn phím ảo.
+- Chọn một mục trong menu **khi bộ gõ còn đang gạch chân chữ**: thao tác này xoá đoạn `/…` đang ghép dở. Nếu trên máy nào đó chữ bị lặp hoặc sót, cách sửa là kết thúc việc ghép chữ trước khi xoá.
+- CSP trên Safari (iOS và macOS) và Firefox: mới kiểm bằng Chrome. Safari cũ hơn 15.4 không hiểu `style-src-attr`; ở đó chỉ mất định dạng khi dán, các phần khác vẫn chạy.
+
+### 8.4 Việc còn lại, ngoài phạm vi kế hoạch này
+
+| Việc | Vì sao chưa làm |
+| --- | --- |
+| Chống ghi đè khi hai máy cùng mở một bài và cùng gõ lúc đang online | Tự động lưu hiện chỉ so với bản trên máy chủ khi khôi phục một bản nháp cũ; hai máy cùng gõ trực tiếp thì bản lưu sau thắng. Chặn hẳn cần một cột phiên bản (hoặc `UpdatedAt`) trên `Journals` và API từ chối bản ghi dựa trên bản cũ: thay đổi dữ liệu và API, không thuộc phần giao diện. |
+| Dò email qua màn đăng ký | Đăng ký bằng một email đã có tài khoản trả lời khác với email chưa có, nên người ngoài dò được email nào đã đăng ký. Màn quên mật khẩu đã không lộ điều này. Sửa thì phải đổi luồng đăng ký (luôn trả "đã gửi thư"). |
+| Thanh nổi khi bôi đen trên điện thoại | Xem 8.2. Chỉ nên làm nếu tìm được chỗ đặt không đụng menu của hệ điều hành. |
+| CSP: địa chỉ nhận báo cáo vi phạm (`report-to`) | Chưa có nơi nhận. Hiện vi phạm chỉ hiện trong console của trình duyệt. |
+| Các header bảo mật khác (`X-Content-Type-Options`, `Referrer-Policy`, HSTS) | Không thuộc E9; HSTS nên đặt ở Caddy dùng chung. |
+| Thư gửi theo ngôn ngữ người dùng chọn | Thư hiện chỉ có tiếng Việt; máy chủ chưa lưu ngôn ngữ của từng tài khoản. |
+| Liên kết trong bài viết | Tắt có chủ ý (mục 4.4). |
+| Mã hoá nhật ký đầu-cuối | Ngoài phạm vi từ đầu (mục 3.1). |
+| Kiểm giao diện và CSP tự động trong CI | Các script Playwright chạy tay; CI chỉ chạy test API, test web và build. |

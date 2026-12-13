@@ -397,6 +397,8 @@ export const en = {
   'rich.quote': 'Quote',
   'rich.undo': 'Undo',
   'rich.redo': 'Redo',
+  'rich.slash': 'Insert a block',
+  'rich.selection': 'Format the selected text',
 }
 
 export type TKey = keyof typeof en

@@ -19,8 +19,6 @@ import { FullPageSpinner } from './components/Spinner'
 // The writing screen brings the rich-text editor with it, which is as big as the rest of the app:
 // it is fetched when first needed (and ahead of time once the app is idle, see Layout).
 const EntryEditor = lazy(() => import('./pages/EntryEditor'))
-// Trial page for the new editor: its own chunk (the editor library is big), and nothing links to it.
-const EditorLab = lazy(() => import('./pages/lab/EditorLab'))
 // Admins only, so everyone else never downloads it.
 const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'))
 
@@ -60,14 +58,6 @@ export default function App() {
                   }
                 />
                 <Route path="settings" element={<Settings />} />
-                <Route
-                  path="lab/editor"
-                  element={
-                    <Suspense fallback={<FullPageSpinner />}>
-                      <EditorLab />
-                    </Suspense>
-                  }
-                />
                 <Route
                   path="admin"
                   element={
