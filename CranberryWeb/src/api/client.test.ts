@@ -39,6 +39,17 @@ describe('api()', () => {
     setUnauthorizedHandler(null)
   })
 
+  it('asks the browser to finish a keepalive request after the page is gone, unless the body is too big for that', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse({ ok: true }))
+    await api('/api/x', { method: 'PUT', body: { a: 'ă'.repeat(100) }, keepalive: true })
+    expect(fetchMock.mock.calls[0][1].keepalive).toBe(true)
+    await api('/api/x', { method: 'PUT', body: { a: 1 } })
+    expect(fetchMock.mock.calls[1][1].keepalive).toBeUndefined()
+    // 64 KB is the limit, counted in bytes: these 40 000 letters are 80 000.
+    await api('/api/x', { method: 'PUT', body: { a: 'ă'.repeat(40_000) }, keepalive: true })
+    expect(fetchMock.mock.calls[2][1].keepalive).toBeUndefined()
+  })
+
   it('sends the bearer token and JSON body', async () => {
     session.save('tok', 'u1')
     fetchMock.mockResolvedValue(jsonResponse({ ok: true }))

@@ -139,3 +139,76 @@
     flex: 1;
   }
 }
+
+/* ---------- Autosave ---------- */
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+/* Beside "New reflection"; on a narrow screen a long status goes under it. */
+.editor-page .eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+.save-status.is-offline,
+.save-status.is-clash,
+.save-status.is-conflict,
+.save-status.is-error {
+  color: var(--amber);
+}
+.save-status.is-saved > svg {
+  color: var(--sage);
+}
+.editor-actions {
+  align-items: center;
+  justify-content: space-between;
+}
+.autosave-note {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* The entry was changed on another device: which version to keep. */
+.conflict {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--border));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--amber) 8%, var(--surface));
+  font-size: var(--text-md);
+}
+.conflict-title {
+  font-weight: 600;
+}
+.conflict details {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+}
+.conflict summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.conflict-theirs {
+  margin-top: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border-strong);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.conflict .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .conflict .row > .btn {
+    flex: 1 1 100%;
+  }
+}

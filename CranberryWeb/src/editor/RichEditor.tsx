@@ -26,6 +26,8 @@ interface Props {
   /** Rendered beside the label (the voice recorder). */
   addon?: ReactNode
   onFocusChange?: (editor: Editor, focused: boolean) => void
+  /** The text changed, by typing or by a command (not: the cursor moved, or the editor was locked). */
+  onChange?: () => void
 }
 
 const isEmptyParagraph = (node: JSONContent | undefined) => node?.type === 'paragraph' && !node.content?.length
@@ -38,12 +40,14 @@ const isEmptyParagraph = (node: JSONContent | undefined) => node?.type === 'para
  * Content only ever becomes editor nodes from a fixed list, so markup in stored text cannot run.
  */
 export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEditor(
-  { label, placeholder, initial, initialFormat = 'plain', readOnly = false, addon, onFocusChange },
+  { label, placeholder, initial, initialFormat = 'plain', readOnly = false, addon, onFocusChange, onChange },
   ref,
 ) {
   const labelId = useId()
   const focusChange = useRef(onFocusChange)
   focusChange.current = onFocusChange
+  const change = useRef(onChange)
+  change.current = onChange
 
   const editor = useEditor({
     extensions: editorExtensions(placeholder),
@@ -57,6 +61,9 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
     },
     onFocus: ({ editor }) => focusChange.current?.(editor, true),
     onBlur: ({ editor }) => focusChange.current?.(editor, false),
+    onUpdate: ({ transaction }) => {
+      if (transaction.docChanged) change.current?.()
+    },
   })
 
   useEffect(() => {

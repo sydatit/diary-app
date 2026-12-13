@@ -104,7 +104,7 @@ function idOf(editor: Editor | null): number {
  * the page is scrolled until the cursor's line is above the bar. The page also gets extra room at its
  * end for as long (`--keyboard-room`), or its last lines could never be scrolled that high.
  */
-export function EditorToolbar({ editor, focused = false }: { editor: Editor | null; focused?: boolean }) {
+export function EditorToolbar({ editor, focused = false, trailing }: { editor: Editor | null; focused?: boolean; /** Kept at the bar's right end, in view however far the buttons are scrolled. */ trailing?: ReactNode }) {
   const { t } = useI18n()
   const keyboardTop = useKeyboardDock(focused)
   const docked = keyboardTop !== null
@@ -144,6 +144,7 @@ export function EditorToolbar({ editor, focused = false }: { editor: Editor | nu
         {/* Keyed by editor: moving the cursor to another text must show that text's state at once,
             not the previous one's until the next keystroke. */}
         <Buttons key={idOf(editor)} editor={editor} />
+        {trailing && <span className="rich-toolbar-end">{trailing}</span>}
       </div>
     </div>
   )

@@ -2,6 +2,8 @@ import { act, screen, waitFor } from '@testing-library/react'
 import { Route } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RequireAuth } from './RequireAuth'
+import { useAuth } from './AuthContext'
+import { drafts } from '../lib/drafts'
 import { ApiError, session } from '../api/client'
 import { usersApi } from '../api/users'
 import { renderApp, signedIn } from '../test/render'
@@ -84,5 +86,34 @@ describe('AuthProvider + RequireAuth', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'unplug.token', newValue: null }))
     })
     expect(screen.getByTestId('location')).toHaveTextContent('/signin')
+  })
+  describe('unsaved writing kept on the device', () => {
+    const draft = { input: { date: '2026-12-13', mood: 3, urgeLevel: 5, stressLevel: 5, pickups: 0, dayReflection: 'chưa lưu', gratitude: '', win: '', improvement: '' }, at: 1 }
+    function SignOut() {
+      const { signOut } = useAuth()
+      return <button onClick={signOut}>out</button>
+    }
+
+    it('is removed when the user signs out, and only theirs', async () => {
+      signedIn()
+      profile.mockResolvedValue(PROFILE)
+      drafts.put('u1', 'new', draft)
+      drafts.put('u1', 7, draft)
+      drafts.put('u2', 'new', draft)
+      renderApp(<SignOut />)
+      await act(async () => screen.getByText('out').click())
+      expect(session.token).toBeNull()
+      expect(drafts.list('u1')).toEqual([])
+      expect(drafts.list('u2')).toHaveLength(1)
+    })
+
+    it('stays when the session merely ran out, for the same user to find after signing in again', async () => {
+      signedIn()
+      profile.mockRejectedValue(new ApiError(401, 'expired'))
+      drafts.put('u1', 'new', draft)
+      renderProtected()
+      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/signin'))
+      expect(drafts.list('u1')).toHaveLength(1)
+    })
   })
 })

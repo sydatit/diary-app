@@ -43,6 +43,8 @@ export function makeFmt(locale: string) {
     weekday: f({ weekday: 'short' }),
     dayNum: (d: Date) => String(d.getDate()),
     short: f({ month: 'short', day: 'numeric' }),
+    /** 14:05 */
+    time: (d: Date) => d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false }),
   }
 }
 export type Fmt = ReturnType<typeof makeFmt>

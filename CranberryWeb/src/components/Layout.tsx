@@ -1,10 +1,11 @@
-import { useEffect, type MouseEvent } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, type MouseEvent } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { BookOpen, Home, LogOut, PenLine, Settings, ShieldCheck } from 'lucide-react'
 import { Brand } from './Brand'
 import { ThemeToggle } from './ThemeToggle'
 import { useAuth } from '../auth/AuthContext'
 import { useI18n, type TKey } from '../i18n'
+import { resumeDrafts } from '../lib/autosave'
 
 const links: { to: string; label: TKey; icon: typeof Home; end: boolean }[] = [
   { to: '/', label: 'nav.today', icon: Home, end: true },
@@ -13,7 +14,7 @@ const links: { to: string; label: TKey; icon: typeof Home; end: boolean }[] = [
 ]
 
 export function Layout() {
-  const { profile, signOut } = useAuth()
+  const { profile, signOut, userId } = useAuth()
   const { t } = useI18n()
   const navigate = useNavigate()
   const initial = profile?.userName?.[0]?.toUpperCase() ?? '?'
@@ -26,6 +27,21 @@ export function Layout() {
     const timer = window.setTimeout(() => void import('../pages/EntryEditor').catch(() => {}), 2500)
     return () => window.clearTimeout(timer)
   }, [])
+
+  // What an earlier visit wrote and could not save (no network, app closed) goes to the server now.
+  // Except an entry that was changed on another device meanwhile: that one is opened instead, where the
+  // user is asked which version to keep. Not if they are already writing something.
+  const path = useRef('')
+  path.current = useLocation().pathname
+  useEffect(() => {
+    if (!userId) return
+    let asked = false
+    resumeDrafts(userId, (id) => {
+      if (asked || /^\/journal\/./.test(path.current)) return
+      asked = true
+      navigate(`/journal/${id}`)
+    })
+  }, [userId, navigate])
 
   // Moves the focus into the page without touching the address (a "#main" there would be read as a route).
   const skipToMain = (e: MouseEvent) => {
