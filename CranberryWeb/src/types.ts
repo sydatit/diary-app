@@ -46,6 +46,30 @@ export interface SleepLog {
   bedtime: string
 }
 
+/** One account as the admin list shows it. About the journal: a count and a date, never the text. */
+export interface AdminUser {
+  userId: string
+  userName: string
+  email: string
+  emailConfirmed: boolean
+  isAdmin: boolean
+  /** ISO time (UTC); null on accounts older than this record. */
+  createdAt: string | null
+  lastActiveAt: string | null
+  /** Set while an admin has locked the account. */
+  disabledAt: string | null
+  entryCount: number
+  /** YYYY-MM-DD of the newest entry. */
+  lastEntryDate: string | null
+}
+
+export interface AdminUserPage {
+  items: AdminUser[]
+  total: number
+  page: number
+  pageSize: number
+}
+
 export interface Wrapped<T> {
   status: string
   message: string
