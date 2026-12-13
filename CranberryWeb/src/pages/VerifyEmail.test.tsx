@@ -36,6 +36,12 @@ describe('VerifyEmail', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/))
   })
 
+  it('says what to do when the email already had an account (no code was sent then)', () => {
+    renderApp(<VerifyEmail />, { route: '/verify', state: { email: 'an@example.com' } })
+    expect(screen.getByText(/already have an account\?/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'sign in instead' })).toHaveAttribute('href', '/signin')
+  })
+
   it('shows a translated error for a wrong code and keeps the digits', async () => {
     api.verifyEmail.mockRejectedValue(new ApiError(400, 'bad', { code: 'Invalid' }))
     renderApp(<VerifyEmail />, { route: '/verify', state: { email: 'an@example.com' } })

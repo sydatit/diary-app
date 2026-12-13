@@ -66,6 +66,8 @@ export const en = {
   'verify.newCodeSent': 'A new code is on its way.',
   'verify.failed': 'Verification failed.',
   'verify.resendFailed': 'Could not resend the code.',
+  'verify.hasAccount': 'Does this email already have an account? Then the email we sent has no code:',
+  'verify.hasAccountSignIn': 'sign in instead',
   'signin.forgot': 'Forgot your password?',
   'signin.passwordReset': 'Your password has been changed. Sign in with the new one.',
   'forgot.title': 'Forgot your password?',

@@ -30,6 +30,12 @@ builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Emai
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IVerificationService, VerificationService>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
+builder.Services.AddScoped<IAccountNoticeService, AccountNoticeService>();
+// Emails a stranger can trigger go out after the answer; see BackgroundMail and EnumerationGuard.
+builder.Services.AddSingleton<BackgroundMail>();
+builder.Services.AddSingleton<IBackgroundMail>(sp => sp.GetRequiredService<BackgroundMail>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<BackgroundMail>());
+builder.Services.AddSingleton<EnumerationGuard>();
 
 builder.Services.Configure<WhisperSettings>(builder.Configuration.GetSection("Whisper"));
 // Whisper on CPU: a 10-minute recording can take several minutes, and waits its turn if another one is running.

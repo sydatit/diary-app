@@ -10,11 +10,19 @@ public class FakeEmailService : IEmailService
 {
   public ConcurrentQueue<SentEmail> Sent { get; } = new();
 
-  public Task SendAsync(string to, string subject, string body, string htmlBody = null)
+  /// <summary>How long "sending" takes, like a real mail server would (tests of response times set this).</summary>
+  public TimeSpan Delay { get; set; } = TimeSpan.Zero;
+  /// <summary>The mail server is down: every send throws what SmtpClient would.</summary>
+  public bool Down { get; set; }
+
+  public async Task SendAsync(string to, string subject, string body, string htmlBody = null)
   {
+    if (Delay > TimeSpan.Zero) await Task.Delay(Delay);
+    if (Down) throw new System.Net.Mail.SmtpException("The fake mail server is down.");
     Sent.Enqueue(new SentEmail(to, subject, body));
-    return Task.CompletedTask;
   }
+
+  public IEnumerable<SentEmail> To(string to) => Sent.Where(m => m.To.Equals(to, StringComparison.OrdinalIgnoreCase));
 
   /// <summary>The 6-digit code in the newest email to this address.</summary>
   public string LatestCode(string to)

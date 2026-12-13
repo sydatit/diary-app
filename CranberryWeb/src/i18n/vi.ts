@@ -68,6 +68,8 @@ export const vi: Record<TKey, string> = {
   'verify.newCodeSent': 'Mã mới đang được gửi tới bạn.',
   'verify.failed': 'Xác nhận không thành công.',
   'verify.resendFailed': 'Không gửi lại được mã.',
+  'verify.hasAccount': 'Email này đã có tài khoản từ trước? Khi đó thư gửi tới không kèm mã:',
+  'verify.hasAccountSignIn': 'hãy đăng nhập',
   'signin.forgot': 'Quên mật khẩu?',
   'signin.passwordReset': 'Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.',
   'forgot.title': 'Quên mật khẩu?',

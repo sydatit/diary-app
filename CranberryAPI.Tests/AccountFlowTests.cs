@@ -71,10 +71,15 @@ public class AccountFlowTests : IClassFixture<ApiFactory>
   }
 
   [Fact]
-  public async Task Registering_a_verified_email_again_is_refused()
+  public async Task Registering_a_verified_email_again_makes_no_second_account()
   {
+    // What the stranger and the owner are told is in AccountEnumerationTests.
     Session s = await _factory.NewUserAsync(_http);
-    (await _http.RegisterAsync(s.Email)).ShouldBe(HttpStatusCode.BadRequest);
+    (await _http.RegisterAsync(s.Email, "An0ther-Passw0rd!")).ShouldBe(HttpStatusCode.OK);
+
+    await _factory.WithDbAsync(async db => Assert.Equal(1, await db.Users.CountAsync(u => u.Email == s.Email)));
+    (await _http.SignInAsync(s.Email, "An0ther-Passw0rd!")).ShouldBe(HttpStatusCode.BadRequest);
+    (await _http.SignInAsync(s.Email)).ShouldBe(HttpStatusCode.OK);
   }
 
   [Fact]
@@ -120,14 +125,16 @@ public class AccountFlowTests : IClassFixture<ApiFactory>
   }
 
   [Fact]
-  public async Task Resending_a_code_too_soon_is_rate_limited()
+  public async Task Resending_a_code_too_soon_sends_nothing_and_the_first_code_stays_good()
   {
     string email = ApiClient.NewEmail();
     await _http.RegisterAsync(email);
+    string code = _factory.Email.LatestCode(email);
 
-    HttpResponseMessage res = await _http.PostAsJsonAsync("/api/users/resend-code", new { email });
-    res.ShouldBe((HttpStatusCode)429);
-    Assert.True((await res.JsonAsync()).GetProperty("retryAfter").GetInt32() > 0);
+    // Not a 429: that would tell a stranger the address is waiting for verification.
+    (await _http.PostAsJsonAsync("/api/users/resend-code", new { email })).ShouldBe(HttpStatusCode.OK);
+    Assert.Equal(1, _factory.Email.CountTo(email));
+    (await _http.VerifyAsync(email, code)).ShouldBe(HttpStatusCode.OK);
   }
 
   [Fact]
