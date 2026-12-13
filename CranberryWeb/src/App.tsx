@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { GuestOnly, RequireAuth } from './auth/RequireAuth'
@@ -12,6 +13,10 @@ import Dashboard from './pages/Dashboard'
 import Journal from './pages/Journal'
 import EntryEditor from './pages/EntryEditor'
 import Settings from './pages/Settings'
+import { FullPageSpinner } from './components/Spinner'
+
+// Trial page for the new editor: its own chunk (the editor library is big), and nothing links to it.
+const EditorLab = lazy(() => import('./pages/lab/EditorLab'))
 
 export default function App() {
   return (
@@ -33,6 +38,14 @@ export default function App() {
                 <Route path="journal/new" element={<EntryEditor />} />
                 <Route path="journal/:id" element={<EntryEditor key="edit" />} />
                 <Route path="settings" element={<Settings />} />
+                <Route
+                  path="lab/editor"
+                  element={
+                    <Suspense fallback={<FullPageSpinner />}>
+                      <EditorLab />
+                    </Suspense>
+                  }
+                />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
