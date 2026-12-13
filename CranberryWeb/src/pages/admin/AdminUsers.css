@@ -99,6 +99,60 @@
   color: var(--text-2);
   font-size: 13.5px;
 }
+/* Deleting: the dialog with the email to type again. */
+.admin-delete {
+  display: grid;
+  gap: 12px;
+}
+.admin-delete p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.admin-delete-warn {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 14px;
+}
+
+/* ---------- Admin log ---------- */
+.admin-log {
+  margin-top: 36px;
+}
+.admin-log-hint {
+  margin: 4px 0 14px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+.admin-log-scroll {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.admin-log table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.admin-log th,
+.admin-log td {
+  padding: 10px 16px;
+  text-align: left;
+  white-space: nowrap;
+}
+.admin-log th {
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+.admin-log tbody tr {
+  border-top: 1px solid var(--border);
+}
+.admin-log .admin-pager {
+  margin-top: 12px;
+}
 @media (max-width: 760px) {
   .admin-user {
     grid-template-columns: repeat(3, minmax(0, 1fr));

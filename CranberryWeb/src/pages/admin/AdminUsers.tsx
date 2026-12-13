@@ -1,17 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Lock, LockOpen, LogOut, Search, ShieldCheck, Users } from 'lucide-react'
+import { Lock, LockOpen, LogOut, Search, ShieldCheck, Trash2, Users } from 'lucide-react'
 import { adminApi } from '../../api/admin'
 import { useAuth } from '../../auth/AuthContext'
 import { Alert } from '../../components/Alert'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
+import { Field } from '../../components/Field'
 import { Modal } from '../../components/Modal'
 import { Spinner } from '../../components/Spinner'
 import { useToast } from '../../components/Toast'
 import { parseDate } from '../../lib/date'
 import { errorText, useI18n, type TKey } from '../../i18n'
 import type { AdminUser, AdminUserPage } from '../../types'
+import { AdminAudit } from './AdminAudit'
 import './AdminUsers.css'
 
 const PAGE_SIZE = 20
@@ -41,6 +43,9 @@ export default function AdminUsers() {
   const [asking, setAsking] = useState<{ action: Action; user: AdminUser } | null>(null)
   const [acting, setActing] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  // Deleting has a dialog of its own: the account's email has to be typed again.
+  const [deleting, setDeleting] = useState<AdminUser | null>(null)
+  const [typedEmail, setTypedEmail] = useState('')
 
   // Search a moment after the typing stops, and start again from the first page.
   useEffect(() => {
@@ -102,6 +107,39 @@ export default function AdminUsers() {
     } finally {
       setActing(false)
     }
+  }
+  const askDelete = (user: AdminUser) => {
+    setActionError(null)
+    setTypedEmail('')
+    setDeleting(user)
+  }
+  const emailMatches = !!deleting && typedEmail.trim().toLowerCase() === deleting.email.toLowerCase()
+  async function confirmDelete(e: FormEvent) {
+    e.preventDefault()
+    if (!deleting || !emailMatches || acting) return
+    setActing(true)
+    setActionError(null)
+    try {
+      await adminApi.remove(deleting.userId, typedEmail.trim())
+      toast(t('admin.deleted'))
+      setDeleting(null)
+      setVersion((v) => v + 1)
+    } catch (err) {
+      setActionError(errorText(err, t, 'admin.actionFailed'))
+    } finally {
+      setActing(false)
+    }
+  }
+  /** Whole days until a locked account may be deleted; 0 once it may. */
+  const daysLeft = (u: AdminUser) => {
+    const at = u.deletableAt ? new Date(u.deletableAt).getTime() : NaN
+    return Number.isNaN(at) ? null : Math.max(0, Math.ceil((at - Date.now()) / 86_400_000))
+  }
+  const deleteState = (u: AdminUser) => {
+    const left = daysLeft(u)
+    if (left === null) return ''
+    if (left === 0) return t('admin.deleteReady')
+    return t(left === 1 ? 'admin.deleteIn_one' : 'admin.deleteIn_other', { n: left, date: day(u.deletableAt) })
   }
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
 
@@ -166,10 +204,21 @@ export default function AdminUsers() {
                 {/* Nothing to do to oneself here: signing out everywhere is in Settings, and nobody locks themself. */}
                 {u.userId !== userId && (
                   <div className="admin-user-actions" role="group" aria-label={t('admin.actionsFor', { email: u.email })}>
-                    {u.disabledAt && <span className="admin-user-state">{t('admin.lockedSince', { date: day(u.disabledAt) })}</span>}
+                    {u.disabledAt && (
+                      <span className="admin-user-state">
+                        {t('admin.lockedSince', { date: day(u.disabledAt) })}
+                        {deleteState(u) && <> · {deleteState(u)}</>}
+                      </span>
+                    )}
                     {!u.disabledAt && (
                       <Button variant="ghost" icon={<LogOut size={15} />} onClick={() => ask('signOut', u)}>
                         {t('admin.signOut')}
+                      </Button>
+                    )}
+                    {/* Only a locked account, and only once it has stayed locked long enough (the API checks again). */}
+                    {u.disabledAt && (
+                      <Button variant="ghost" className="danger-text" icon={<Trash2 size={15} />} disabled={daysLeft(u) !== 0} onClick={() => askDelete(u)}>
+                        {t('admin.delete')}
                       </Button>
                     )}
                     {u.disabledAt ? (
@@ -219,6 +268,36 @@ export default function AdminUsers() {
         {asking && <p className="muted">{t(ACTIONS[asking.action].text, { email: asking.user.email })}</p>}
         <Alert>{actionError}</Alert>
       </Modal>
+
+      <Modal open={!!deleting} title={t('admin.deleteTitle')} onClose={() => !acting && setDeleting(null)}>
+        {deleting && (
+          <form className="admin-delete" onSubmit={confirmDelete}>
+            <p>{t(deleting.entryCount === 1 ? 'admin.deleteText_one' : 'admin.deleteText_other', { email: deleting.email, n: deleting.entryCount })}</p>
+            <p className="admin-delete-warn">{t('admin.deleteWarn')}</p>
+            <Field
+              label={t('admin.deleteConfirmLabel')}
+              type="email"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder={deleting.email}
+              value={typedEmail}
+              onChange={(e) => setTypedEmail(e.target.value)}
+            />
+            <Alert>{actionError}</Alert>
+            <div className="modal-actions">
+              <Button type="button" variant="secondary" disabled={acting} onClick={() => setDeleting(null)}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" variant="danger" loading={acting} disabled={!emailMatches}>
+                {t('admin.deleteConfirm')}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      <AdminAudit version={version} />
     </div>
   )
 }

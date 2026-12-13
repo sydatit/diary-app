@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { AdminUserPage, Wrapped } from '../types'
+import type { AdminAuditPage, AdminUserPage, Wrapped } from '../types'
 
 export const adminApi = {
   /** One page of accounts, newest first. `search` matches part of the user name or email. */
@@ -13,4 +13,12 @@ export const adminApi = {
   unlock: (userId: string) => api(`/api/admin/users/${encodeURIComponent(userId)}/unlock`, { method: 'POST' }),
   /** Signs the account out on every device; it can sign in again. */
   signOut: (userId: string) => api(`/api/admin/users/${encodeURIComponent(userId)}/signout`, { method: 'POST' }),
+  /**
+   * Deletes the account with its journal, for good. The API only does it for an account that has stayed
+   * locked long enough, and only when `email` is that account's email.
+   */
+  remove: (userId: string, email: string) => api(`/api/admin/users/${encodeURIComponent(userId)}/delete`, { method: 'POST', body: { email } }),
+  /** One page of the admin log, newest first. */
+  audit: async ({ page = 1, pageSize = 10 }: { page?: number; pageSize?: number } = {}) =>
+    (await api<Wrapped<AdminAuditPage>>(`/api/admin/audit?${new URLSearchParams({ page: String(page), pageSize: String(pageSize) })}`)).data,
 }
