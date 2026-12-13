@@ -71,6 +71,16 @@ public class ApiFactory : WebApplicationFactory<Program>
     await action(scope.ServiceProvider.GetRequiredService<CranberryAPIContext>());
   }
 
+  /// <summary>Give an existing user the Admin role (creating the role on first use).</summary>
+  public async Task MakeAdminAsync(string userId)
+  {
+    using IServiceScope scope = Services.CreateScope();
+    var roles = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.RoleManager<Microsoft.AspNetCore.Identity.IdentityRole>>();
+    var users = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<ApplicationUser>>();
+    if (!await roles.RoleExistsAsync(CranberryAPI.Auth.Roles.Admin)) await roles.CreateAsync(new Microsoft.AspNetCore.Identity.IdentityRole(CranberryAPI.Auth.Roles.Admin));
+    await users.AddToRoleAsync(await users.FindByIdAsync(userId), CranberryAPI.Auth.Roles.Admin);
+  }
+
   /// <summary>A token signed with the test key; used to forge tokens the API must reject.</summary>
   public static string MintToken(string userId, string stamp = null, DateTime? expires = null)
   {
