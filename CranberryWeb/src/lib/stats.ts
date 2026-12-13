@@ -1,6 +1,7 @@
 import type { Journal, SleepLog, UserProfile } from '../types'
 import type { TKey } from '../i18n/en'
 import { addDays, daysBetween, parseDate, startOfDay, toISODate } from './date'
+import { plainText } from './entryText'
 import { avgBedtime, bedtimeByDate } from './sleep'
 
 export interface Stats {
@@ -126,6 +127,13 @@ export function levelColor(n: number): string {
   return 'var(--rose)'
 }
 
+/** The first written line of an entry, as plain words (Markdown marks are not shown). */
 export function firstLine(j: Journal): string {
-  return (j.dayReflection || j.win || j.gratitude || j.improvement || '').split('\n')[0]
+  for (const field of ['dayReflection', 'win', 'gratitude', 'improvement'] as const) {
+    const line = plainText(j, field)
+      .split('\n')
+      .find((l) => l.trim())
+    if (line) return line.trim()
+  }
+  return ''
 }

@@ -30,12 +30,19 @@ export interface Journal {
   gratitude: string | null
   win: string | null
   improvement: string | null
+  /**
+   * How the four texts are written: 'plain' (the old text boxes) or 'md' (Markdown from the rich editor).
+   * An entry stays 'plain' until its owner saves it again. Missing means 'plain'.
+   */
+  textFormat?: TextFormat
   userId: string
 }
 
+export type TextFormat = 'plain' | 'md'
+
 export type JournalInput = Pick<
   Journal,
-  'date' | 'mood' | 'urgeLevel' | 'stressLevel' | 'pickups' | 'dayReflection' | 'gratitude' | 'win' | 'improvement'
+  'date' | 'mood' | 'urgeLevel' | 'stressLevel' | 'pickups' | 'dayReflection' | 'gratitude' | 'win' | 'improvement' | 'textFormat'
 >
 
 /** One tap of the "going to bed" button. */
