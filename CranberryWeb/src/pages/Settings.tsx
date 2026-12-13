@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Languages, LogOut, Monitor, Moon, Sun } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Languages, LogOut, Monitor, Moon, ShieldCheck, Sun } from 'lucide-react'
 import { useTheme, type ThemePref } from '../lib/theme'
 import { useAuth } from '../auth/AuthContext'
 import { usersApi } from '../api/users'
@@ -91,6 +92,20 @@ export default function Settings() {
           </Button>
         </div>
       </section>
+
+      {profile.isAdmin && (
+        // The phone's tab bar has no room for a fifth tab, so admins get in from here.
+        <section className="card appearance">
+          <div className="grow">
+            <h2>{t('admin.title')}</h2>
+            <p className="muted small">{t('admin.settingsHint')}</p>
+          </div>
+          <Link to="/admin" className="btn btn-secondary">
+            <ShieldCheck size={16} />
+            <span>{t('admin.open')}</span>
+          </Link>
+        </section>
+      )}
 
       <section className="card appearance">
         <div className="grow">
