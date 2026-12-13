@@ -264,6 +264,8 @@ export const vi: Record<TKey, string> = {
   'error.code.PasswordChangeRequired': 'Bạn cần đổi mật khẩu trước khi tiếp tục.',
 
   'nav.admin': 'Quản trị',
+  'nav.skip': 'Bỏ qua, tới nội dung',
+  'nav.main': 'Điều hướng chính',
   'admin.eyebrow': 'Quản trị',
   'admin.title': 'Người dùng',
   'admin.count_one': '{n} tài khoản',

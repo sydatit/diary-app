@@ -64,9 +64,43 @@ textarea {
   font: inherit;
   color: inherit;
 }
+/*
+ * Keyboard focus. One look everywhere: a 2px outline in the accent colour, set off from the element so it
+ * shows on any background (also on a filled accent button). Only for keyboard focus, not after a click.
+ */
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+:focus:not(:focus-visible) {
+  outline: 0;
+}
+a:focus-visible {
+  border-radius: 4px;
+}
+
+/* First stop for the Tab key: jumps over the navigation. Off-screen until it has the focus. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-lg);
+  color: var(--text);
+  font-weight: 500;
+  font-size: 14px;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+}
+/* The page content, when the skip link sends the focus there. */
+.main:focus {
+  outline: 0;
 }
 
 .muted {

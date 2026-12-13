@@ -4,15 +4,16 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 42px;
-  padding: 0 18px;
+  height: var(--control);
+  padding: 0 20px;
   border-radius: 999px;
   border: 1px solid transparent;
   font-weight: 500;
-  font-size: 14px;
+  font-size: 14.5px;
   white-space: nowrap;
-  transition: background 0.15s, border-color 0.15s, transform 0.1s, opacity 0.15s;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.1s, opacity 0.15s;
   text-decoration: none !important;
+  -webkit-tap-highlight-color: transparent;
 }
 .btn:active:not(:disabled) {
   transform: scale(0.98);
@@ -27,6 +28,7 @@
 .btn-primary {
   background: var(--accent);
   color: var(--accent-text);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--accent-hover);
@@ -38,6 +40,7 @@
 }
 .btn-secondary:hover:not(:disabled) {
   background: var(--bg-soft);
+  border-color: color-mix(in srgb, var(--text) 35%, var(--border-strong));
 }
 .btn-ghost {
   background: transparent;
@@ -45,7 +48,8 @@
   padding: 0 12px;
 }
 .btn-ghost:hover:not(:disabled) {
-  background: var(--bg-soft);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
 }
 .btn-danger {
   background: var(--danger);
@@ -54,20 +58,30 @@
 .btn-danger:hover:not(:disabled) {
   filter: brightness(0.92);
 }
+/* A destructive button is outlined in its own colour, so the focus does not read as "safe". */
+.btn-danger:focus-visible {
+  outline-color: var(--danger);
+}
 .danger-text {
+  color: var(--danger);
+}
+.btn-ghost.danger-text:hover:not(:disabled) {
+  background: var(--danger-soft);
   color: var(--danger);
 }
 .icon-btn {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
   border: 0;
   background: transparent;
   color: var(--muted);
+  transition: background 0.15s, color 0.15s;
+  -webkit-tap-highlight-color: transparent;
 }
 .icon-btn:hover {
-  background: var(--bg-soft);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
   color: var(--text);
 }

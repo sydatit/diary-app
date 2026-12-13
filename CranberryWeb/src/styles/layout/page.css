@@ -36,8 +36,9 @@
   background: transparent;
   color: var(--muted);
   font-size: 14px;
-  padding: 4px 0;
+  padding: 4px 6px 4px 0;
   margin-bottom: -8px;
+  border-radius: 6px;
 }
 .back:hover {
   color: var(--text);
@@ -62,4 +63,9 @@
 .card.soft {
   background: var(--surface-2);
   box-shadow: none;
+}
+/* A card that is itself a link or a button. */
+a.card:focus-visible,
+button.card:focus-visible {
+  outline-offset: 3px;
 }

@@ -262,6 +262,8 @@ export const en = {
   'error.code.PasswordChangeRequired': 'You need to change your password before going on.',
 
   'nav.admin': 'Admin',
+  'nav.skip': 'Skip to content',
+  'nav.main': 'Main',
   'admin.eyebrow': 'Admin',
   'admin.title': 'Users',
   'admin.count_one': '{n} account',

@@ -35,14 +35,24 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 58px;
-    padding: 0 16px;
-    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    height: 56px;
+    padding: 0 12px 0 16px;
+    padding-top: env(safe-area-inset-top);
+    box-sizing: content-box;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
     backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border);
   }
+  .topbar .row {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .topbar .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
   .main {
-    padding: 22px 16px 110px;
+    padding: 22px 16px calc(110px + env(safe-area-inset-bottom));
   }
   .tabbar {
     position: fixed;
@@ -53,37 +63,60 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     align-items: center;
-    height: calc(66px + env(safe-area-inset-bottom));
+    height: calc(64px + env(safe-area-inset-bottom));
     padding-bottom: env(safe-area-inset-bottom);
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
     backdrop-filter: blur(12px);
     border-top: 1px solid var(--border);
   }
   .tab {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 3px;
-    font-size: 11px;
+    height: 100%;
+    font-size: 11.5px;
     font-weight: 500;
     color: var(--muted);
     text-decoration: none !important;
+    -webkit-tap-highlight-color: transparent;
   }
   .tab.active {
     color: var(--accent);
   }
+  /* a short bar on the top edge marks where you are, besides the colour */
+  .tab.active:not(.tab-fab)::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 50%;
+    width: 28px;
+    height: 3px;
+    margin-left: -14px;
+    border-radius: 0 0 3px 3px;
+    background: var(--accent);
+  }
+  .tab:focus-visible {
+    outline-offset: -4px;
+    border-radius: var(--radius-sm);
+  }
   .tab-fab {
-    width: 48px;
-    height: 48px;
+    width: 50px;
+    height: 50px;
     margin: 0 auto;
     border-radius: 50%;
-    justify-content: center;
     background: var(--accent);
     color: var(--accent-text) !important;
     box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent);
   }
+  .tab-fab:focus-visible {
+    outline-offset: 3px;
+    border-radius: 50%;
+  }
   .toasts {
-    bottom: 90px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
   }
   .hide-mobile {
     display: none;

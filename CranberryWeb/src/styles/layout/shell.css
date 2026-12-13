@@ -2,16 +2,18 @@
 .shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
 }
 .sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
+  /* the phone-sized address bar does not apply here, but a short window does */
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 24px 18px;
+  gap: 22px;
+  padding: 24px 16px 16px;
   border-right: 1px solid var(--border);
   background: var(--bg-soft);
 }
@@ -21,26 +23,29 @@
 .sidebar nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 .nav-link {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
+  min-height: 42px;
+  padding: 0 12px;
   border-radius: var(--radius-sm);
+  border: 1px solid transparent;
   color: var(--text-2);
   font-weight: 500;
-  font-size: 14px;
+  font-size: 14.5px;
   text-decoration: none !important;
-  transition: background 0.15s, color 0.15s;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 .nav-link:hover {
-  background: color-mix(in srgb, var(--text) 5%, transparent);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--text);
 }
 .nav-link.active {
   background: var(--surface);
+  border-color: var(--border);
   color: var(--accent);
   box-shadow: var(--shadow);
 }
@@ -48,12 +53,13 @@
   margin-top: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 8px;
+  gap: 8px;
+  padding: 14px 4px 0 8px;
   border-top: 1px solid var(--border);
 }
 .sidebar-user-name {
   flex: 1;
+  margin-left: 2px;
   font-weight: 500;
   font-size: 14px;
   overflow: hidden;

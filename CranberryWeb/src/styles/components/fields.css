@@ -13,15 +13,19 @@
 .input-wrap {
   display: flex;
   align-items: center;
-  height: 44px;
+  height: var(--control);
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+.input-wrap:hover {
+  border-color: color-mix(in srgb, var(--text) 35%, var(--border-strong));
+}
+/* The input inside has no outline of its own: the whole box shows the focus. */
 .input-wrap:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--focus);
+  box-shadow: var(--ring);
 }
 .input-wrap input {
   flex: 1;
@@ -47,6 +51,13 @@
   height: 100%;
   display: grid;
   place-items: center;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.input-icon-btn:hover {
+  color: var(--text);
+}
+.input-icon-btn:focus-visible {
+  outline-offset: -3px;
 }
 .field-hint {
   font-size: 12.5px;
@@ -63,7 +74,7 @@ textarea {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .input {
-  height: 44px;
+  height: var(--control);
   margin-top: 14px;
 }
 input {
@@ -85,8 +96,8 @@ textarea {
 }
 .input:focus,
 textarea:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--focus);
+  box-shadow: var(--ring);
 }
 textarea::placeholder,
 input::placeholder {

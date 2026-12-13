@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, type MouseEvent } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { BookOpen, Home, LogOut, PenLine, Settings, ShieldCheck } from 'lucide-react'
 import { Brand } from './Brand'
@@ -27,15 +27,24 @@ export function Layout() {
     return () => window.clearTimeout(timer)
   }, [])
 
+  // Moves the focus into the page without touching the address (a "#main" there would be read as a route).
+  const skipToMain = (e: MouseEvent) => {
+    e.preventDefault()
+    document.getElementById('main')?.focus()
+  }
+
   return (
     <div className="shell">
+      <a className="skip-link" href="#main" onClick={skipToMain}>
+        {t('nav.skip')}
+      </a>
       <aside className="sidebar">
         <Brand />
         <button className="btn btn-primary btn-block sidebar-cta" onClick={() => navigate('/journal/new')}>
           <PenLine size={16} />
           <span>{t('nav.reflect')}</span>
         </button>
-        <nav>
+        <nav aria-label={t('nav.main')}>
           {links.map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end} className="nav-link">
               <Icon size={18} />
@@ -67,13 +76,13 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="main">
+      <main className="main" id="main" tabIndex={-1}>
         <div className="container">
           <Outlet />
         </div>
       </main>
 
-      <nav className="tabbar">
+      <nav className="tabbar" aria-label={t('nav.main')}>
         {links.slice(0, 2).map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className="tab">
             <Icon size={20} />
