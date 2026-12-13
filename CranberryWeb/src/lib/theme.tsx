@@ -21,7 +21,7 @@ function resolve(pref: ThemePref): Resolved {
 
 function apply(theme: Resolved) {
   document.documentElement.dataset.theme = theme
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#141210' : '#faf7f2')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#12151c' : '#f7f3ec')
 }
 
 interface ThemeState {
