@@ -14,7 +14,9 @@ export default function SignIn() {
   const { t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
-  const [email, setEmail] = useState('')
+  // Coming back from choosing a new password: say so, with the email already filled in.
+  const arrived = location.state as { from?: string; email?: string; passwordReset?: boolean } | null
+  const [email, setEmail] = useState(arrived?.email ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -25,7 +27,7 @@ export default function SignIn() {
     setError(null)
     try {
       await signIn(email.trim(), password)
-      const from = (location.state as { from?: string } | null)?.from
+      const from = arrived?.from
       navigate(from && from !== '/signin' ? from : '/', { replace: true })
     } catch (err) {
       if (err instanceof ApiError && err.code === 'EmailNotConfirmed') {
@@ -51,7 +53,12 @@ export default function SignIn() {
     >
       <form onSubmit={submit} className="stack">
         <Alert>{error}</Alert>
-        <Field label={t('auth.email')} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+        {arrived?.passwordReset && !error && (
+          <p className="info" role="status">
+            {t('signin.passwordReset')}
+          </p>
+        )}
+        <Field label={t('auth.email')} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus={!arrived?.email} />
         <Field
           label={t('auth.password')}
           type="password"
@@ -59,7 +66,13 @@ export default function SignIn() {
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          autoFocus={!!arrived?.email}
         />
+        <p className="forgot-link">
+          <Link to="/forgot-password" state={{ email: email.trim() }}>
+            {t('signin.forgot')}
+          </Link>
+        </p>
         <Button type="submit" block loading={busy}>
           {t('signin.submit')}
         </Button>

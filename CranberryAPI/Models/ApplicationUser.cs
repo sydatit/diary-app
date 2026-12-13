@@ -16,6 +16,13 @@ public class ApplicationUser : IdentityUser
   [JsonIgnore] public DateTime? EmailCodeSentAt { get; set; }
   [JsonIgnore] public int EmailCodeAttempts { get; set; }
 
+  // Forgotten password (6-digit code, stored hashed). Kept apart from the email verification code:
+  // an account can be waiting for both, and one must never stand in for the other.
+  [JsonIgnore] public string PasswordResetCodeHash { get; set; }
+  [JsonIgnore] public DateTime? PasswordResetExpiresAt { get; set; }
+  [JsonIgnore] public DateTime? PasswordResetSentAt { get; set; }
+  [JsonIgnore] public int PasswordResetAttempts { get; set; }
+
   // Account bookkeeping (for the admin user list). All UTC.
   [JsonIgnore] public DateTime? CreatedAt { get; set; }      // null on accounts made before this was recorded
   [JsonIgnore] public DateTime? LastActiveAt { get; set; }   // last authenticated request, written at most once an hour

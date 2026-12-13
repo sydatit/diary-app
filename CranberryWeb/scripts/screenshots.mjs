@@ -97,6 +97,8 @@ const ADMIN_USERS = [
   { userId: 'user-5', userName: 'tuan', email: 'tuan@example.com', emailConfirmed: true, isAdmin: false, createdAt: null, lastActiveAt: iso(90), disabledAt: iso(45), deletableAt: iso(15), entryCount: 3, lastEntryDate: day(95) },
 ]
 const ADMIN_AUDIT = [
+  { id: 5, at: iso(1), action: 'SendPasswordReset', actorEmail: 'minh@example.com', targetEmail: 'lan.tran@example.com' },
+  { id: 4, at: iso(2), action: 'ResendVerification', actorEmail: 'minh@example.com', targetEmail: 'quang.nguyen@example.com' },
   { id: 3, at: iso(12), action: 'LockUser', actorEmail: 'minh@example.com', targetEmail: 'hoa.pham@example.com' },
   { id: 2, at: iso(20), action: 'SignOutUser', actorEmail: 'minh@example.com', targetEmail: 'lan.tran@example.com' },
   { id: 1, at: iso(45), action: 'LockUser', actorEmail: 'minh@example.com', targetEmail: 'tuan@example.com' },
@@ -181,6 +183,31 @@ const SCREENS = [
   { name: '17-admin', path: '/admin', ready: '.admin-user', data: 'admin' },
   { name: '18-settings-admin', path: '/settings', ready: '.page', data: 'admin', viewportOnly: true },
   { name: '19-password-change', path: '/', ready: 'form', data: 'mustChange' },
+  // Forgotten password: asking for the code, then the code and the new password.
+  { name: '20-forgot-password', path: '/forgot-password', guest: true, ready: 'form' },
+  {
+    name: '21-reset-password',
+    path: '/signin',
+    guest: true,
+    ready: 'form',
+    then: async (page) => {
+      await pushRoute(page, '/reset-password', { email: PROFILE.email, sent: true })
+      await page.waitForSelector('.code-field')
+      await page.fill('.code-field input', '482913')
+      await page.fill('input[type=password]', 'Viet-Nhat-Ky-1')
+    },
+  },
+  {
+    name: '22-admin-send-reset',
+    path: '/admin',
+    ready: '.admin-user',
+    data: 'admin',
+    then: async (page) => {
+      await page.click('.admin-user:nth-child(2) .admin-user-actions button:first-child')
+      await page.waitForSelector('[role=dialog]')
+    },
+    viewportOnly: true,
+  },
   // States a plain page load does not show: an open dialog, and where the keyboard focus is.
   {
     name: '08-dialog',

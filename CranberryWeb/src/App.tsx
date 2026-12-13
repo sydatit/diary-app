@@ -9,6 +9,8 @@ import { Layout } from './components/Layout'
 import SignIn from './pages/SignIn'
 import Register from './pages/Register'
 import VerifyEmail from './pages/VerifyEmail'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
 import Dashboard from './pages/Dashboard'
 import Journal from './pages/Journal'
 import Settings from './pages/Settings'
@@ -34,6 +36,8 @@ export default function App() {
               <Route path="/signin" element={<SignIn />} />
               <Route path="/register" element={<Register />} />
               <Route path="/verify" element={<VerifyEmail />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
             </Route>
             <Route element={<RequireAuth />}>
               <Route element={<Layout />}>

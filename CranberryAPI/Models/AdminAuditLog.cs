@@ -8,6 +8,8 @@ public static class AdminActions
   public const string UnlockUser = "UnlockUser";
   public const string SignOutUser = "SignOutUser";
   public const string DeleteUser = "DeleteUser";
+  public const string SendPasswordReset = "SendPasswordReset";
+  public const string ResendVerification = "ResendVerification";
 }
 
 /// <summary>

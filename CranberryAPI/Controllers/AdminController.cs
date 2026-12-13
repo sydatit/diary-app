@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Net.Mail;
 using CranberryAPI.Auth;
 using CranberryAPI.Models;
 using CranberryAPI.Services;
@@ -25,12 +26,24 @@ public class AdminController : ControllerBase
   private readonly UserManager<ApplicationUser> _userManager;
 
   private readonly IConfiguration _configuration;
+  private readonly IVerificationService _verification;
+  private readonly IPasswordResetService _passwordReset;
+  private readonly ILogger<AdminController> _logger;
 
-  public AdminController(CranberryAPIContext db, UserManager<ApplicationUser> userManager, IConfiguration configuration)
+  public AdminController(
+    CranberryAPIContext db,
+    UserManager<ApplicationUser> userManager,
+    IConfiguration configuration,
+    IVerificationService verification,
+    IPasswordResetService passwordReset,
+    ILogger<AdminController> logger)
   {
     _db = db;
     _userManager = userManager;
     _configuration = configuration;
+    _verification = verification;
+    _passwordReset = passwordReset;
+    _logger = logger;
   }
 
   private string CurrentUserId => User.FindFirst("userId")?.Value;
@@ -208,6 +221,65 @@ public class AdminController : ControllerBase
     await LogAsync(AdminActions.DeleteUser, user);
     IdentityResult result = await AccountRemover.DeleteAsync(_db, _userManager, user);
     return result.Succeeded ? NoContent() : BadRequest(result.Errors);
+  }
+
+  // POST: api/admin/users/{id}/send-password-reset
+  // Emails the account a code for choosing a new password: the same email and the same code as
+  // "forgot password" on the sign-in screen. The admin never sets a password and never sees the code:
+  // it goes to the account's inbox and nowhere else, and nothing about it is in the answer.
+  [HttpPost("users/{id}/send-password-reset")]
+  public async Task<IActionResult> SendPasswordReset(string id)
+  {
+    ApplicationUser user = await _userManager.FindByIdAsync(id);
+    if (user == null) return UserNotFound();
+    if (user.DisabledAt != null)
+    {
+      return Conflict(new { status = "Error", code = "AccountLocked", message = "This account is locked. Unlock it before sending a password reset." });
+    }
+
+    int wait = _passwordReset.CooldownRemaining(user);
+    if (wait > 0) return TooSoon(wait);
+
+    await LogAsync(AdminActions.SendPasswordReset, user);
+    return await SendAsync(() => _passwordReset.IssueCodeAsync(user), user, "Password reset email sent.");
+  }
+
+  // POST: api/admin/users/{id}/resend-verification
+  // For an account that registered and never verified its email: sends the verification code again.
+  // As above, the code is only in the email.
+  [HttpPost("users/{id}/resend-verification")]
+  public async Task<IActionResult> ResendVerification(string id)
+  {
+    ApplicationUser user = await _userManager.FindByIdAsync(id);
+    if (user == null) return UserNotFound();
+    if (user.EmailConfirmed)
+    {
+      return Conflict(new { status = "Error", code = "AlreadyVerified", message = "This email is already verified." });
+    }
+
+    int wait = _verification.CooldownRemaining(user);
+    if (wait > 0) return TooSoon(wait);
+
+    await LogAsync(AdminActions.ResendVerification, user);
+    return await SendAsync(() => _verification.IssueCodeAsync(user), user, "Verification code sent.");
+  }
+
+  private ObjectResult TooSoon(int wait) =>
+    StatusCode(429, new { status = "Error", code = "TooSoon", message = $"A code was sent a moment ago. Please wait {wait}s before sending another.", retryAfter = wait });
+
+  /// <summary>Issues the code (which saves it together with the log line) and emails it.</summary>
+  private async Task<IActionResult> SendAsync(Func<Task> issue, ApplicationUser user, string done)
+  {
+    try
+    {
+      await issue();
+    }
+    catch (Exception ex) when (ex is SmtpException || ex is InvalidOperationException)
+    {
+      _logger.LogError(ex, "Admin action: failed to send an email to {Email}", user.Email);
+      return StatusCode(502, new { status = "Error", code = "EmailNotSent", message = "The email could not be sent. Please try again in a moment." });
+    }
+    return Ok(new { status = "Success", message = done });
   }
 
   // GET: api/admin/audit?page=1&pageSize=20

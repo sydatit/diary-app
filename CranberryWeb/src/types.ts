@@ -79,7 +79,7 @@ export interface AdminUserPage {
   pageSize: number
 }
 
-export type AdminAction = 'LockUser' | 'UnlockUser' | 'SignOutUser' | 'DeleteUser'
+export type AdminAction = 'LockUser' | 'UnlockUser' | 'SignOutUser' | 'DeleteUser' | 'SendPasswordReset' | 'ResendVerification'
 
 /** One line of the admin log: who did what to whom, and when. Never anything a user wrote. */
 export interface AdminAuditEntry {

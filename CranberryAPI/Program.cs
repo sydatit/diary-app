@@ -29,6 +29,7 @@ builder.Services.AddControllers();
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IVerificationService, VerificationService>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 
 builder.Services.Configure<WhisperSettings>(builder.Configuration.GetSection("Whisper"));
 // Whisper on CPU: a 10-minute recording can take several minutes, and waits its turn if another one is running.

@@ -106,3 +106,24 @@
 .progress-dots + form {
   margin-top: 18px;
 }
+/* "Forgot your password?" under the password box on the sign-in screen. */
+.forgot-link {
+  margin: -10px 0;
+  text-align: right;
+  font-size: 14px;
+}
+/* Links on their own line: tall enough to tap. */
+.forgot-link a,
+.resend a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control);
+  font-weight: 500;
+}
+/* The 6-digit code typed in one box: wide apart and easy to read back. */
+.code-field input {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+}

@@ -6,7 +6,7 @@ import { errorText, useI18n, type TKey } from '../../i18n'
 import type { AdminAuditPage } from '../../types'
 
 const PAGE_SIZE = 10
-const KNOWN = new Set(['LockUser', 'UnlockUser', 'SignOutUser', 'DeleteUser'])
+const KNOWN = new Set(['LockUser', 'UnlockUser', 'SignOutUser', 'DeleteUser', 'SendPasswordReset', 'ResendVerification'])
 
 /**
  * The admin log under the user list: who did what to whom, and when.

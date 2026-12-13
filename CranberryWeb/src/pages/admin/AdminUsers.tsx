@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Lock, LockOpen, LogOut, Search, ShieldCheck, Trash2, Users } from 'lucide-react'
+import { KeyRound, Lock, LockOpen, LogOut, MailCheck, Search, ShieldCheck, Trash2, Users } from 'lucide-react'
 import { adminApi } from '../../api/admin'
 import { useAuth } from '../../auth/AuthContext'
 import { Alert } from '../../components/Alert'
@@ -18,12 +18,21 @@ import './AdminUsers.css'
 
 const PAGE_SIZE = 20
 
-type Action = 'lock' | 'unlock' | 'signOut'
+type Action = 'lock' | 'unlock' | 'signOut' | 'sendReset' | 'resendVerification'
 /** For each thing an admin can do to an account: what the dialog asks, and what is said once it is done. */
 const ACTIONS: Record<Action, { title: TKey; text: TKey; confirm: TKey; done: TKey; danger?: boolean; run: (userId: string) => Promise<unknown> }> = {
   lock: { title: 'admin.lockTitle', text: 'admin.lockText', confirm: 'admin.lock', done: 'admin.locked', danger: true, run: adminApi.lock },
   unlock: { title: 'admin.unlockTitle', text: 'admin.unlockText', confirm: 'admin.unlock', done: 'admin.unlocked', run: adminApi.unlock },
   signOut: { title: 'admin.signOutTitle', text: 'admin.signOutText', confirm: 'admin.signOut', done: 'admin.signedOut', run: adminApi.signOut },
+  // Both only have an email sent: the code in it never reaches this page.
+  sendReset: { title: 'admin.sendResetTitle', text: 'admin.sendResetText', confirm: 'admin.sendResetConfirm', done: 'admin.sentReset', run: adminApi.sendPasswordReset },
+  resendVerification: {
+    title: 'admin.resendVerificationTitle',
+    text: 'admin.resendVerificationText',
+    confirm: 'admin.sendResetConfirm',
+    done: 'admin.sentVerification',
+    run: adminApi.resendVerification,
+  },
 }
 
 export default function AdminUsers() {
@@ -209,6 +218,17 @@ export default function AdminUsers() {
                         {t('admin.lockedSince', { date: day(u.disabledAt) })}
                         {deleteState(u) && <> · {deleteState(u)}</>}
                       </span>
+                    )}
+                    {!u.emailConfirmed && (
+                      <Button variant="ghost" icon={<MailCheck size={15} />} onClick={() => ask('resendVerification', u)}>
+                        {t('admin.resendVerification')}
+                      </Button>
+                    )}
+                    {/* A locked account cannot choose a new password (the API refuses too). */}
+                    {!u.disabledAt && (
+                      <Button variant="ghost" icon={<KeyRound size={15} />} onClick={() => ask('sendReset', u)}>
+                        {t('admin.sendReset')}
+                      </Button>
                     )}
                     {!u.disabledAt && (
                       <Button variant="ghost" icon={<LogOut size={15} />} onClick={() => ask('signOut', u)}>

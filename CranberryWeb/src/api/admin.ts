@@ -13,6 +13,10 @@ export const adminApi = {
   unlock: (userId: string) => api(`/api/admin/users/${encodeURIComponent(userId)}/unlock`, { method: 'POST' }),
   /** Signs the account out on every device; it can sign in again. */
   signOut: (userId: string) => api(`/api/admin/users/${encodeURIComponent(userId)}/signout`, { method: 'POST' }),
+  /** Emails the account a code for choosing a new password. The code is in the email only: it never comes back here. */
+  sendPasswordReset: (userId: string) => api(`/api/admin/users/${encodeURIComponent(userId)}/send-password-reset`, { method: 'POST' }),
+  /** Emails an unverified account its verification code again. As above, the code is in the email only. */
+  resendVerification: (userId: string) => api(`/api/admin/users/${encodeURIComponent(userId)}/resend-verification`, { method: 'POST' }),
   /**
    * Deletes the account with its journal, for good. The API only does it for an account that has stayed
    * locked long enough, and only when `email` is that account's email.

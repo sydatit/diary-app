@@ -47,6 +47,21 @@ describe('SignIn', () => {
     expect(api.resendCode).toHaveBeenCalledWith('an@example.com')
   })
 
+  it('offers "forgot your password", carrying the email already typed', async () => {
+    const user = userEvent.setup()
+    renderApp(<SignIn />, { route: '/signin', path: '/signin', extraRoutes: <Route path="/forgot-password" element={<p>forgot</p>} /> })
+    await user.type(screen.getByLabelText('Email'), 'an@example.com')
+    await user.click(screen.getByRole('link', { name: 'Forgot your password?' }))
+    expect(screen.getByTestId('location')).toHaveTextContent('/forgot-password')
+    expect(api.signIn).not.toHaveBeenCalled()
+  })
+
+  it('coming back from a password reset: says so and has the email filled in', async () => {
+    renderApp(<SignIn />, { route: '/signin', state: { email: 'an@example.com', passwordReset: true } })
+    expect(screen.getByRole('status')).toHaveTextContent('Your password has been changed. Sign in with the new one.')
+    expect(screen.getByLabelText('Email')).toHaveValue('an@example.com')
+  })
+
   it('explains a temporary lockout', async () => {
     api.signIn.mockRejectedValue(new ApiError(429, 'Too many failed sign-in attempts.', { code: 'LockedOut', retryAfter: 300 }))
     renderApp(<SignIn />, { route: '/signin' })

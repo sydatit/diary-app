@@ -97,6 +97,10 @@ const CODES = new Set([
   'NotLocked',
   'LockedTooRecently',
   'EmailMismatch',
+  'InvalidOrExpired',
+  'AccountLocked',
+  'TooSoon',
+  'EmailNotSent',
 ])
 
 /**

@@ -7,6 +7,11 @@ export const usersApi = {
   verifyEmail: (email: string, code: string) =>
     api<AuthResult>('/api/users/verify-email', { method: 'POST', body: { email, code } }),
   resendCode: (email: string) => api<{ message: string }>('/api/users/resend-code', { method: 'POST', body: { email } }),
+  /** Emails a code for choosing a new password. Answers the same whether or not the email has an account. */
+  forgotPassword: (email: string) => api<{ message: string }>('/api/users/forgot-password', { method: 'POST', body: { email } }),
+  /** Sets the new password and signs the account out everywhere. Signs nobody in. */
+  resetPassword: (email: string, code: string, newPassword: string) =>
+    api<{ message: string }>('/api/users/reset-password', { method: 'POST', body: { email, code, newPassword } }),
   signIn: (email: string, password: string) =>
     api<AuthResult>('/api/users/signin', { method: 'POST', body: { email, password } }),
   profile: () => api<UserProfile>('/api/users/profile'),
