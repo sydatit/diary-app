@@ -65,6 +65,8 @@ export interface AdminUser {
   lastActiveAt: string | null
   /** Set while an admin has locked the account. */
   disabledAt: string | null
+  /** From when a locked account may be deleted (ISO, UTC); null while not locked. */
+  deletableAt: string | null
   entryCount: number
   /** YYYY-MM-DD of the newest entry. */
   lastEntryDate: string | null
@@ -72,6 +74,25 @@ export interface AdminUser {
 
 export interface AdminUserPage {
   items: AdminUser[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export type AdminAction = 'LockUser' | 'UnlockUser' | 'SignOutUser' | 'DeleteUser'
+
+/** One line of the admin log: who did what to whom, and when. Never anything a user wrote. */
+export interface AdminAuditEntry {
+  id: number
+  at: string
+  /** One of AdminAction; a newer server may send one this build does not know yet. */
+  action: string
+  actorEmail: string | null
+  targetEmail: string | null
+}
+
+export interface AdminAuditPage {
+  items: AdminAuditEntry[]
   total: number
   page: number
   pageSize: number

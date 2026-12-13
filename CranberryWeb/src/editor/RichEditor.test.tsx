@@ -1,7 +1,7 @@
 import { createRef, useEffect, useRef, useState } from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RichEditor, type RichEditorHandle } from './RichEditor'
 import { EditorToolbar } from './EditorToolbar'
 import { LanguageProvider } from '../i18n'
@@ -281,5 +281,39 @@ describe('toolbar on a phone keyboard', () => {
     expect(bar).toHaveClass('is-docked')
     change({ height: 400, scale: 2 })
     expect(bar).not.toHaveClass('is-docked')
+  })
+
+  it('scrolls the line being typed clear of the docked bar, and leaves room at the end of the page', () => {
+    const change = fakeViewport()
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
+    try {
+      show({ focused: true, initial: 'một dòng' })
+      // The cursor's line sits 20px above the keyboard: under the 48px bar.
+      const coords = vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue({ left: 0, right: 0, top: 410, bottom: 430 })
+      change({ height: 450 })
+      expect(scrollBy).toHaveBeenLastCalledWith(0, 430 - (450 - 60))
+      // keyboard (350) + bar and a gap (60)
+      expect(document.documentElement.style.getPropertyValue('--keyboard-room')).toBe('410px')
+
+      // Moving the cursor to a line that is in the clear scrolls nothing.
+      scrollBy.mockClear()
+      coords.mockReturnValue({ left: 0, right: 0, top: 200, bottom: 220 })
+      act(() => {
+        editor.commands.setTextSelection(1)
+      })
+      expect(scrollBy).not.toHaveBeenCalled()
+
+      // ...and to one under the bar scrolls again.
+      coords.mockReturnValue({ left: 0, right: 0, top: 420, bottom: 440 })
+      act(() => {
+        editor.commands.setTextSelection(3)
+      })
+      expect(scrollBy).toHaveBeenLastCalledWith(0, 50)
+
+      change({ height: 800 })
+      expect(document.documentElement.style.getPropertyValue('--keyboard-room')).toBe('')
+    } finally {
+      scrollBy.mockRestore()
+    }
   })
 })

@@ -197,7 +197,7 @@ public class AdminUserListTests : IDisposable
 
     string[] fields = row.EnumerateObject().Select(p => p.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
     Assert.Equal(
-      new[] { "createdAt", "disabledAt", "email", "emailConfirmed", "entryCount", "isAdmin", "lastActiveAt", "lastEntryDate", "userId", "userName" },
+      new[] { "createdAt", "deletableAt", "disabledAt", "email", "emailConfirmed", "entryCount", "isAdmin", "lastActiveAt", "lastEntryDate", "userId", "userName" },
       fields);
   }
 

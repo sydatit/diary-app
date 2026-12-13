@@ -66,6 +66,12 @@
   outline-offset: -2px;
 }
 
+/* Room at the end of the page while the bar is docked on the phone keyboard, so the last lines can be
+   scrolled clear of both (set by EditorToolbar). */
+.page.narrow.editor-page {
+  margin-bottom: var(--keyboard-room, 0px);
+}
+
 /* ---------- Field ---------- */
 .rich-wrap {
   position: relative;

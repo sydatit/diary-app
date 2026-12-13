@@ -7,6 +7,7 @@ public class CranberryAPIContext : IdentityDbContext<ApplicationUser>
 {
   public DbSet<Journal> Journals { get; set; }
   public DbSet<SleepLog> SleepLogs { get; set; }
+  public DbSet<AdminAuditLog> AdminAuditLogs { get; set; }
 
   public CranberryAPIContext(DbContextOptions<CranberryAPIContext> options) : base(options) { }
 
@@ -31,5 +32,9 @@ public class CranberryAPIContext : IdentityDbContext<ApplicationUser>
       .HasForeignKey(s => s.UserId)
       .OnDelete(DeleteBehavior.Cascade)
       .IsRequired();
+
+    // Read newest first.
+    builder.Entity<AdminAuditLog>()
+      .HasIndex(a => a.At);
   }
 }

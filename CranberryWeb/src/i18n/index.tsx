@@ -90,6 +90,13 @@ const CODES = new Set([
   'WrongPassword',
   'SamePassword',
   'PasswordChangeRequired',
+  'AccountDisabled',
+  'CannotLockSelf',
+  'UserNotFound',
+  'CannotDeleteSelf',
+  'NotLocked',
+  'LockedTooRecently',
+  'EmailMismatch',
 ])
 
 /**
