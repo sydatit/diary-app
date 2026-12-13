@@ -1,0 +1,321 @@
+# Kế hoạch: làm lại giao diện, trang admin, ô soạn thảo kiểu Notion
+
+Trạng thái: **D0 — khảo sát và kế hoạch** (2026-12-13). Tài liệu này không đổi code ứng dụng.
+
+Ba việc người dùng yêu cầu:
+
+1. Thiết kế lại giao diện cho đẹp, chia thành nhiều bước nhỏ.
+2. Trang admin quản lý người dùng (hiện chưa có).
+3. Ô soạn thảo nhật ký giống Notion: gõ `- ` thành gạch đầu dòng, có tiêu đề, in đậm, checklist, trích dẫn, đánh số…
+
+Ảnh chụp và mockup nằm ngoài repo, trên máy chủ:
+`/home/ubuntu/.openclaw/workspace/media/outbound/unplug-d0/` (`hien-trang/` và `mockup/`).
+
+---
+
+## 1. Hiện trạng
+
+### 1.1 Kiến trúc
+
+| Phần | Công nghệ | Ghi chú |
+| --- | --- | --- |
+| `CranberryAPI` | .NET 6, ASP.NET Identity, EF Core + Pomelo MySQL | DB thật là TiDB Cloud. Migration tự chạy khi API khởi động (`Database.Migrate()`). |
+| `CranberryWeb` (`unplug-web`) | React 18, Vite 5, react-router 6, lucide-react | Không dùng thư viện UI. CSS thuần. |
+| `transcriber` | Python, Whisper chạy CPU | Chỉ API gọi tới. |
+| Triển khai | docker compose, nginx phục vụ web và proxy `/api` | Caddy dùng chung đứng trước. |
+| CI | GitHub Actions: `test-api`, `test-web` (test + build), rồi `deploy` | **Mọi lần merge vào `main` là deploy thẳng lên bản đang chạy thật.** |
+
+Hệ quả cho kế hoạch: mỗi PR phải tự nó chạy được trên bản thật. Tính năng làm dở không được lộ ra cho người dùng.
+
+### 1.2 Web
+
+- Các màn: `/signin`, `/register`, `/verify`, `/` (Hôm nay), `/journal` (danh sách), `/journal/new` và `/journal/:id` (cùng một màn viết), `/settings`.
+- Không có màn chỉ đọc: bấm vào một bài là mở màn sửa.
+- Không có luồng quên mật khẩu.
+- CSS: `styles/tokens.css` (72 dòng, biến màu sáng/tối, phông, bo góc) và `styles/global.css` (**1609 dòng, một file cho cả app**). Hai điểm gãy: 960 px và 760 px.
+- Phông: Be Vietnam Pro (chữ thường) và Lora (tiêu đề), tải từ Google Fonts.
+- Đã có chế độ sáng/tối (theo hệ thống hoặc người dùng chọn), song ngữ vi/en (251 khoá mỗi ngôn ngữ), manifest PWA.
+- Kích thước bản build hiện tại: JS 253,7 kB (**80,9 kB gzip**), CSS 23,7 kB (5,6 kB gzip).
+
+### 1.3 Dữ liệu bài viết
+
+Bảng `Journals`, mỗi người mỗi ngày một bài (chỉ mục duy nhất `UserId + Date`).
+
+| Trường | Kiểu | Giới hạn ở API |
+| --- | --- | --- |
+| `Mood` 1–5, `UrgeLevel` 1–10, `StressLevel` 1–10 (có thể null), `Pickups` | số nguyên | theo `Range` |
+| `DayReflection` | `longtext` | 4000 ký tự |
+| `Gratitude`, `Win`, `Improvement` | `longtext` | 2000 ký tự mỗi trường |
+
+Bốn trường chữ là **văn bản thuần**, xuống dòng bằng `\n`. Không có cột nào ghi định dạng. Các nơi đang đọc bốn trường này:
+
+- Màn viết: bốn `<textarea>` tự giãn (`AutoTextarea`), mỗi ô một nút ghi âm.
+- Ghi âm (`VoiceRecorder`): lời chép được nối thêm từng dòng vào cuối ô; trong lúc đang chép thì ô bị khoá.
+- Danh sách và trang Hôm nay: lấy dòng đầu tiên làm trích đoạn (`firstLine`); thẻ "Biết ơn / Làm tốt" hiện nguyên văn.
+- Tìm kiếm: so chuỗi con ngay trên trình duyệt.
+
+### 1.4 Đăng nhập và phân quyền
+
+- ASP.NET Identity với `IdentityRole`. Các bảng `AspNetRoles`, `AspNetUserRoles` **đã có sẵn trong DB nhưng đang trống**, chưa chỗ nào dùng.
+- JWT sống 30 ngày, mang `userId`, `userName`, `stamp`. Không có claim vai trò.
+- Mỗi request đều đối chiếu `stamp` với DB, nên đổi security stamp là thu hồi mọi phiên ngay. Cơ chế này dùng lại được cho việc khoá tài khoản.
+- Quyền sở hữu: mọi endpoint so `userId` trong token với `id` trên đường dẫn, sai thì trả 404.
+- Khoá tạm của Identity (`LockoutEnd`) đang dùng cho việc nhập sai mật khẩu 5 lần.
+- `ApplicationUser` **không có** ngày tạo và lần hoạt động gần nhất.
+- Xoá tài khoản (người dùng tự xoá) đã có sẵn đoạn xoá kèm bài viết và giờ ngủ trong một transaction.
+
+### 1.5 Test
+
+- API: 57 test xUnit, chạy trên SQLite tạm, có hòm thư giả và transcriber giả.
+- Web: 83 test Vitest + Testing Library (jsdom). Test màn viết đang dựa vào `<textarea>`.
+- Chưa có test giao diện bằng ảnh, chưa có test đầu-cuối trên trình duyệt thật.
+- Máy chủ không cài dotnet; build và test API phải qua image `mcr.microsoft.com/dotnet/sdk:6.0`. Các migration gần đây được viết tay.
+
+### 1.6 Nhận xét từ ảnh chụp hiện trạng
+
+Chụp ở 375 px và 1280 px, sáng và tối, trên một bản chạy tạm (DB và API riêng, dữ liệu mẫu).
+
+- Nền tảng đã khá: màu kem + xanh rêu, có chế độ tối, bố cục hai cột trên máy tính và thanh tab trên điện thoại.
+- Màn viết trên điện thoại **rất dài** (khoảng 3800 px): một thẻ check-in cao, rồi bốn ô chữ có viền nằm trong một thẻ có viền. Hộp lồng hộp làm màn nặng nề.
+- Ô chọn tâm trạng: nhãn "Bình thường" bị xuống hai dòng ở 375 px.
+- Biểu tượng tâm trạng là emoji của hệ điều hành, mỗi máy hiện một kiểu.
+- Danh sách chỉ hiện một dòng trích đoạn cho mỗi bài.
+- Trang Hôm nay có năm thẻ số liệu cùng cỡ, chưa có điểm nhấn rõ.
+
+---
+
+## 2. Mạch giao diện
+
+### 2.1 Ba hướng thiết kế
+
+Mỗi hướng có mockup HTML tĩnh của màn viết và màn danh sách (`mockup/mockup.html?d=a|b|c&v=editor|list`), đã chụp ở 375 px và 1280 px.
+
+| | A — Giấy ấm | B — Sương sớm | C — Đêm tĩnh |
+| --- | --- | --- | --- |
+| Cảm giác | Trang giấy kem, ấm, gần với bản hiện tại | Trắng, mát, tối giản, giống Notion nhất | Tối, trầm, để viết buổi tối không chói |
+| Nền / chữ | `#f7f3ec` / `#2b2521` | `#ffffff` / `#24292e` | `#12151c` / `#e6e1d6` |
+| Màu nhấn | Xanh rêu `#2f6f62` | Xanh đá `#3f6c8f` | Hổ phách `#e0b062` |
+| Phông | Lora cho tiêu đề và phần viết, Be Vietnam Pro cho giao diện | Một phông sans (Inter / Be Vietnam Pro) | Lora cho phần viết, Be Vietnam Pro cho giao diện |
+| Hình khối | Trang viết là một "tờ giấy" bo 14 px, bóng nhẹ | Không thẻ, không bóng, chỉ đường kẻ mảnh, bo 8 px | Thẻ bo 18 px, viền mờ |
+| Rủi ro | Thấp nhất, người dùng cũ không bỡ ngỡ | Mất nét riêng, dễ lạnh | Cần làm thêm bản sáng tương ứng |
+
+Điểm chung của cả ba (đây là phần thay đổi chính so với hiện tại):
+
+- Check-in (tâm trạng, mức thèm, stress) gọn thành một dải mỏng trên đầu, không còn là một thẻ cao.
+- Bốn câu hỏi nằm trên **một trang viết liền mạch**, câu hỏi là tiêu đề mục, không còn bốn hộp có viền.
+- Thanh định dạng: trên máy tính nằm đầu trang viết; trên điện thoại dính ngay trên bàn phím.
+- Trạng thái "Đã lưu nháp" thay cho việc phải cuộn xuống cuối tìm nút lưu.
+- Danh sách: trích đoạn hai dòng, nhãn nhỏ cho tâm trạng, thèm, stress, giờ ngủ.
+- Biểu tượng tâm trạng vẽ bằng SVG riêng, không dùng emoji.
+
+**Đề xuất:** A làm chế độ sáng và bảng màu của C làm chế độ tối. App đã có sẵn cơ chế sáng/tối, nên đây là một cặp, không phải chọn một bỏ một. B là phương án nếu muốn giống Notion nhất.
+
+### 2.2 Các bước (mỗi bước một PR)
+
+| Bước | Nội dung | Cách kiểm |
+| --- | --- | --- |
+| G1 | Tách `global.css` thành các file theo màn và component. Không đổi hình. | Chụp mọi màn trước và sau, so ảnh phải trùng. Test và build qua. |
+| G2 | Đổi `tokens.css` theo hướng đã chọn: màu sáng/tối, phông, thang cỡ chữ, khoảng cách, bo góc, bóng. | Ảnh chụp mọi màn 375/1280, sáng/tối. Kiểm độ tương phản chữ đạt AA. |
+| G3 | Khung app và component nền: sidebar, topbar, thanh tab, nút, ô nhập, thẻ, hộp thoại, toast. | Ảnh chụp. Đi bằng bàn phím thấy rõ vòng focus. |
+| G4 | Màn viết: dải check-in gọn, trang viết liền mạch. Vẫn dùng `<textarea>`, chưa đổi editor. | Ảnh chụp. Test màn viết qua. Thử lưu, sửa, xoá, ghi âm trên bản tạm. |
+| G5 | Danh sách và thẻ bài viết: trích đoạn hai dòng, nhãn, trạng thái rỗng, tìm kiếm. | Ảnh chụp với 0, 1 và nhiều bài. |
+| G6 | Trang Hôm nay: khối số ngày, thẻ số liệu, biểu đồ theo màu mới. | Ảnh chụp với tài khoản mới và tài khoản có dữ liệu. |
+| G7 | Đăng nhập, đăng ký, xác minh email, cài đặt. | Ảnh chụp. Test các màn này qua. |
+| G8 | Biểu tượng tâm trạng SVG. Rà soát cuối: tương phản, `prefers-reduced-motion`, vùng chạm tối thiểu 44 px. | Ảnh chụp cuối cùng toàn bộ màn. |
+
+Tuỳ chọn, nên làm cùng G1: đưa script chụp ảnh (Playwright, chạy tay, không chạy trong CI) vào repo để mọi bước sau dùng chung.
+
+---
+
+## 3. Mạch admin
+
+### 3.1 Nguyên tắc riêng tư
+
+**Admin không đọc được nội dung nhật ký của người khác.** Cụ thể:
+
+- API admin chỉ trả về một DTO riêng, liệt kê từng trường được phép. Không trả `DayReflection`, `Gratitude`, `Win`, `Improvement`, cũng không trả tâm trạng, mức thèm, stress, giờ ngủ của từng ngày.
+- Với bài viết, admin chỉ thấy **số bài** và **ngày của bài gần nhất**.
+- Không có chức năng "đăng nhập thay người dùng".
+- Các endpoint nhật ký hiện có giữ nguyên luật sở hữu: admin gọi vào bài của người khác vẫn nhận 404.
+- Có test khẳng định: phản hồi của API admin không chứa chuỗi nội dung của một bài viết mẫu.
+
+Giới hạn cần nói rõ: nhật ký không được mã hoá ở phía người dùng. Người có quyền truy cập thẳng vào cơ sở dữ liệu về mặt kỹ thuật vẫn đọc được. Mã hoá đầu-cuối nằm ngoài phạm vi kế hoạch này.
+
+### 3.2 Phân quyền
+
+- Dùng vai trò của Identity: một role tên `Admin` (bảng đã có sẵn).
+- **Admin đầu tiên** tạo bằng biến môi trường `Admin__Emails` (danh sách email, đặt trong `.env` trên máy chủ, không commit). Khi API khởi động: tạo role nếu chưa có, gán cho các tài khoản đã xác minh có email trong danh sách. Chạy lại nhiều lần không sao.
+- Bản đầu không có nút "cấp quyền admin" trên giao diện. Thêm bớt admin bằng cách sửa biến môi trường.
+- Endpoint admin kiểm vai trò **từ DB ở mỗi request**, không tin claim trong token (token sống 30 ngày). Gỡ quyền là có hiệu lực ngay.
+- `GET /api/users/profile` trả thêm `isAdmin` để web biết có hiện mục Admin hay không. Việc chặn thật sự luôn ở phía API.
+
+### 3.3 Phạm vi đề xuất
+
+| Chức năng | Chi tiết |
+| --- | --- |
+| Danh sách người dùng | Tên, email, đã xác minh chưa, ngày tạo, lần hoạt động gần nhất, số bài, ngày bài gần nhất, trạng thái khoá, có phải admin. Có phân trang và tìm theo tên hoặc email. |
+| Khoá / mở khoá | Cột riêng `DisabledAt`, không dùng chung `LockoutEnd` (cột đó dành cho nhập sai mật khẩu và tự hết hạn). Khoá thì đổi security stamp để đá mọi phiên. Đăng nhập trả mã `AccountDisabled` với thông báo riêng. |
+| Đăng xuất mọi thiết bị | Đổi security stamp của người đó. |
+| Xoá tài khoản | Dùng lại đoạn xoá kèm bài viết và giờ ngủ. Trên web phải gõ lại email để xác nhận. |
+| Đặt lại mật khẩu | Admin **không tự đặt** mật khẩu cho người khác. Admin bấm "gửi email đặt lại mật khẩu". Việc này cần luồng quên mật khẩu tự phục vụ, hiện chưa có. |
+| Gửi lại mã xác minh | Cho tài khoản đăng ký xong chưa xác minh. |
+
+Chốt chặn:
+
+- Admin không khoá và không xoá được chính mình.
+- Không xoá hoặc khoá admin cuối cùng.
+- Mỗi thao tác admin ghi một dòng vào bảng nhật ký thao tác: ai, làm gì, với ai, lúc nào.
+
+Cột mới trên `AspNetUsers`: `CreatedAt` (null với tài khoản cũ), `LastActiveAt` (ghi tối đa một lần mỗi giờ để không ghi DB ở mọi request), `DisabledAt`.
+
+### 3.4 Các bước
+
+| Bước | Nội dung | Cách kiểm |
+| --- | --- | --- |
+| A1 | API: thêm `CreatedAt`, `LastActiveAt`, `DisabledAt` + migration. Ghi `LastActiveAt`. | Test: đăng ký có `CreatedAt`; gọi API làm `LastActiveAt` nhích lên, không nhích quá một lần mỗi giờ. |
+| A2 | API: role `Admin`, gán từ `Admin__Emails`, `isAdmin` trong profile, policy kiểm vai trò từ DB. | Test: email trong danh sách thành admin; người thường gọi `/api/admin/*` bị từ chối; gỡ quyền có hiệu lực ngay. |
+| A3 | API: `GET /api/admin/users` có phân trang và tìm kiếm. | Test: số bài đúng; **không lộ nội dung bài viết**; người thường bị từ chối. |
+| A4 | Web: trang `/admin` với danh sách và ô tìm. Chỉ hiện mục Admin khi `isAdmin`. Tải lười. | Test component. Ảnh chụp 375/1280. |
+| A5 | API + web: khoá, mở khoá, đăng xuất mọi thiết bị. | Test: tài khoản bị khoá không đăng nhập được, token cũ bị từ chối; không tự khoá mình được. |
+| A6 | API + web: xoá tài khoản, bảng nhật ký thao tác admin. | Test: bài viết và giờ ngủ bị xoá theo; không xoá được admin cuối cùng; có dòng nhật ký. |
+| A7 | Quên mật khẩu tự phục vụ: gửi mã qua email, đặt mật khẩu mới, thu hồi mọi phiên. | Test API theo mẫu của xác minh email (hết hạn, sai quá số lần, chờ giữa hai lần gửi). Test web. |
+| A8 | Nút admin "gửi email đặt lại mật khẩu" và "gửi lại mã xác minh". | Test: thư được gửi vào hòm thư giả; admin không nhìn thấy mã. |
+
+---
+
+## 4. Mạch editor
+
+### 4.1 So sánh các giải pháp có sẵn
+
+Số đo thật: dựng một trang React 18 tối thiểu cho từng thư viện bằng Vite 5, cấu hình đủ tiêu đề, đậm/nghiêng, danh sách, checklist, trích dẫn và phím tắt kiểu Markdown. Cột "thêm vào bundle" là phần gzip tăng so với trang React trống (45,5 kB). Giấy phép lấy từ npm.
+
+| | TipTap 3.35 | Lexical 0.54 | Milkdown 7.25 | BlockNote 0.57 |
+| --- | --- | --- | --- | --- |
+| Giấy phép | MIT | MIT | MIT | MPL-2.0 cho lõi; các gói `xl-*` là GPL-3.0 hoặc trả phí |
+| Thêm vào bundle (gzip) | +132 kB; +153 kB khi kèm `@tiptap/markdown` | +116 kB | +153 kB | **+1349 kB** JS (tính mọi chunk, kể cả chunk tải lười) + 38 kB CSS |
+| Nền | ProseMirror | Lõi riêng của Meta | ProseMirror + remark | TipTap/ProseMirror + Mantine |
+| Gõ `- `, `1. `, `# `, `> `, `[ ] ` | Có sẵn | Có sẵn | Có sẵn | Có sẵn |
+| Giao diện đi kèm | Không, tự dựng | Không, tự dựng | Không (bản `crepe` có) | Đầy đủ kiểu Notion: menu `/`, kéo thả khối |
+| Định dạng lưu | JSON, HTML, Markdown | JSON, Markdown | Markdown | JSON theo khối; xuất Markdown có mất mát |
+| Tự chỉnh giao diện theo app | Dễ, CSS của mình | Dễ | Trung bình | Khó hơn, kéo theo Mantine |
+
+Để so: toàn bộ app hiện nay là 80,9 kB gzip.
+
+Nhận xét:
+
+- **BlockNote** giống Notion nhất ngay từ đầu, nhưng nặng gấp nhiều lần cả app, mang theo một bộ UI riêng khó hoà vào thiết kế mới, và mô hình "khối" của nó thừa so với một trang nhật ký.
+- **Lexical** nhẹ nhất, nhưng phần React và Markdown phải tự ráp nhiều hơn.
+- **Milkdown** lấy Markdown làm gốc, hợp về dữ liệu, nhưng cộng đồng và tài liệu nhỏ hơn TipTap.
+- **TipTap** là điểm cân bằng: MIT, nền ProseMirror đã dùng rộng rãi, đủ extension cho mọi thứ được yêu cầu, giao diện tự dựng nên khớp với thiết kế mới.
+
+### 4.2 Đề xuất: TipTap, lưu Markdown
+
+Đã thử nhanh trên Chrome headless ở 375 px:
+
+- Gõ `# `, `**đậm**`, `- `, `1. `, `[ ] `, `> ` đều ra đúng khối.
+- Xuất Markdown rồi nạp lại cho ra đúng chuỗi cũ.
+- Nạp nội dung có `<img onerror>`, `<script>` và liên kết `javascript:`: không đoạn mã nào chạy, liên kết bị xoá địa chỉ.
+
+**Chưa thử trên điện thoại thật.** Đây là rủi ro lớn nhất của mạch này, xem bước E1.
+
+Vì sao lưu Markdown, không lưu JSON hay HTML:
+
+- Vẫn là văn bản trong đúng bốn cột `longtext` hiện có. Không đổi kiểu cột.
+- Người đọc được bằng mắt, xuất ra ngoài dễ, không khoá vào một thư viện.
+- Ghi âm vẫn nối thêm theo dòng được.
+- Không lưu HTML nên bề mặt XSS nhỏ.
+- Mọi thứ được yêu cầu (tiêu đề, đậm, nghiêng, gạch ngang, gạch đầu dòng, đánh số, checklist, trích dẫn) đều có trong Markdown.
+
+Đánh đổi: không có màu chữ hay gạch chân; Markdown có thể bị chuẩn hoá nhẹ khi lưu lại.
+
+Cấu trúc: **giữ bốn trường** như hiện nay. Trên giao diện chúng hiện thành một trang liền với bốn tiêu đề cố định, mỗi mục là một editor nhỏ dùng chung một thanh công cụ. Lý do: trang Hôm nay và các số liệu đang đọc riêng "Biết ơn" và "Làm tốt"; gộp thành một trang tự do thì phải làm lại cả những chỗ đó.
+
+### 4.3 Chuyển dữ liệu cũ, không mất gì
+
+Phát hiện khi thử: **không được nạp bài cũ như Markdown.** Với một bài văn bản thuần:
+
+- Hai dòng liền nhau bị nhập thành một đoạn.
+- Một dòng thường nằm ngay sau dòng `- …` bị kéo vào trong mục danh sách.
+- Khi lưu lại, các ký tự `*`, `_`, `#` trong bài bị thêm dấu `\`.
+
+Cách làm:
+
+1. Thêm cột `TextFormat` cho `Journals`: bài hiện có là `plain`, bài lưu từ editor mới là `md`.
+2. **Không chạy lệnh sửa hàng loạt nào trên DB.** Bài cũ nằm nguyên cho tới khi chính người dùng mở ra và bấm lưu.
+3. Mở bài `plain`: web dựng tài liệu trực tiếp, mỗi dòng thành một đoạn văn, chữ giữ nguyên từng ký tự, không qua bộ đọc Markdown.
+4. Lưu: ghi Markdown và đặt `TextFormat = md`.
+5. Trích đoạn và tìm kiếm dùng một hàm `mdToPlain` để bỏ ký hiệu Markdown trước khi hiện hoặc so chuỗi.
+6. Nâng giới hạn độ dài ở API, vì Markdown thêm ký tự so với chữ thuần.
+7. Sao lưu DB trước khi merge bước thêm cột.
+
+Test đi kèm: một bộ bài mẫu gồm nhiều dòng, dòng bắt đầu bằng `-`, có `*`, `_`, `#`, có dấu tiếng Việt chồng. Mở rồi lưu mà không sửa gì thì chữ người dùng nhìn thấy phải y nguyên.
+
+### 4.4 Bảo mật khi hiển thị
+
+- Không dùng `dangerouslySetInnerHTML` ở bất kỳ đâu.
+- Nội dung chỉ hiện qua TipTap (bỏ mọi thẻ không thuộc lược đồ) hoặc qua `mdToPlain` thành chữ thuần.
+- Liên kết: chỉ cho `http`, `https`, `mailto`; hoặc tắt hẳn extension liên kết ở bản đầu.
+- API tiếp tục coi nội dung là văn bản, không dựng HTML ở máy chủ.
+- Thêm header Content-Security-Policy ở nginx làm lớp chặn thứ hai.
+
+### 4.5 Các bước
+
+| Bước | Nội dung | Cách kiểm |
+| --- | --- | --- |
+| E1 | Thử nghiệm trên máy thật: một trang ẩn `/lab/editor` (không có liên kết tới, tải lười) với TipTap + Markdown. | Gõ trên iPhone Safari và Android Chrome với bàn phím Telex/VNI và Gboard: dấu tiếng Việt, `- `, `1. `, `[ ] `, xoá lùi, dán, hoàn tác, bàn phím che nội dung. Không đạt thì chuyển sang Lexical trước khi làm tiếp. |
+| E2 | API: cột `TextFormat` (mặc định `plain`), DTO nhận và trả, nâng giới hạn độ dài. Web chưa đổi. | Test: bài cũ trả `plain`; lưu với `md` đọc lại đúng; giá trị lạ bị từ chối. |
+| E3 | Web: hàm `plainToDoc` và `mdToPlain`. Thẻ bài viết, trang Hôm nay và tìm kiếm dùng `mdToPlain`. Chưa đổi giao diện. | Test với bộ bài mẫu ở mục 4.3. |
+| E4 | Web: component `RichEditor` (đoạn, tiêu đề, đậm, nghiêng, gạch ngang, gạch đầu dòng, đánh số, checklist, trích dẫn, hoàn tác, chữ gợi ý). Mới chỉ dùng ở trang lab. | Test: lệnh định dạng cho ra Markdown mong đợi; nạp rồi xuất giữ nguyên; nội dung độc không chạy. Đo bundle: trang chính không nặng thêm. |
+| E5 | Web: màn viết dùng `RichEditor` cho bốn trường, lưu `md`. Bài `plain` mở bằng `plainToDoc`. | Test màn viết viết lại theo editor mới. Trên bản tạm: mở bài cũ, lưu, mở lại, so chữ. |
+| E6 | Thanh công cụ: trên máy tính nằm đầu trang viết; trên điện thoại dính trên bàn phím. | Thử trên máy thật: thanh không bị bàn phím che, không nhảy khi cuộn. Ảnh chụp. |
+| E7 | Ghi âm nối vào editor: chèn đoạn mới ở cuối, khoá ô khi đang chép, huỷ thì trả lại nội dung cũ. | Test theo các ca ghi âm hiện có. Thử một lần ghi âm thật. |
+| E8 | Menu `/` và thanh nổi khi bôi đen chữ. | Thử bằng bàn phím và cảm ứng. |
+| E9 | Dọn dẹp: bỏ `AutoTextarea` nếu không còn dùng, bỏ trang lab, thêm CSP ở nginx. | Test và build qua. Mở app không có lỗi CSP trong console. |
+
+---
+
+## 5. Thứ tự đề xuất
+
+Ba mạch gần như độc lập. Chỗ chạm nhau duy nhất là màn viết: G4 (bố cục) nên xong trước E5 (thay editor).
+
+1. **G1, G2** — nền giao diện, thấy thay đổi ngay.
+2. **E1** — thử editor trên máy thật sớm, vì đây là rủi ro lớn nhất và có thể đổi lựa chọn thư viện.
+3. **A1, A2, A3, A4** — admin xem được danh sách người dùng.
+4. **G3, G4, G5** — khung app, màn viết, danh sách.
+5. **E2, E3, E4, E5** — editor mới vào màn viết.
+6. **E6, E7** — thanh công cụ và ghi âm.
+7. **A5, A6** — khoá và xoá.
+8. **G6, G7, G8** — các màn còn lại và rà soát cuối.
+9. **A7, A8, E8, E9** — quên mật khẩu, menu `/`, dọn dẹp.
+
+Tổng cộng 25 PR nhỏ. Có thể dừng sau bất kỳ bước nào mà app vẫn chạy đúng.
+
+---
+
+## 6. Rủi ro
+
+| Rủi ro | Cách giảm |
+| --- | --- |
+| Merge là deploy thẳng lên bản thật. | PR nhỏ, tự chạy được. Tính năng dở để ở đường dẫn ẩn. Thử trên bản tạm trước khi mở PR. |
+| Migration chạy trên TiDB Cloud lúc API khởi động. | Chỉ thêm cột cho phép null hoặc có mặc định. Sao lưu DB trước A1 và E2. Chạy thử migration trên DB tạm. |
+| Bàn phím tiếng Việt trên điện thoại xung đột với phím tắt Markdown. | E1 thử trên máy thật trước khi đầu tư. Phương án dự phòng: Lexical. |
+| Mất chữ hoặc đổi nghĩa khi chuyển bài cũ. | Cột `TextFormat`, không sửa hàng loạt, test "mở rồi lưu không đổi chữ". |
+| Bundle tăng từ 81 kB lên khoảng 235 kB gzip. | Tải lười editor, chỉ nạp khi vào màn viết. |
+| `@tiptap/markdown` còn mới, có thể chuẩn hoá Markdown khác đi giữa các bản. | Ghim phiên bản. Test nạp-rồi-xuất với bộ bài mẫu. |
+| jsdom mô phỏng `contenteditable` kém, test editor dễ giả. | Test qua lệnh của editor, không giả lập gõ phím. Phần gõ thật kiểm bằng trình duyệt headless và máy thật. |
+| Admin là quyền mạnh: xoá nhầm, lộ dữ liệu. | Kiểm vai trò từ DB mỗi request, DTO liệt kê từng trường, gõ lại email khi xoá, chặn tự xoá và xoá admin cuối, nhật ký thao tác. |
+| Làm lại giao diện gây lỗi hiển thị mà test không bắt được. | Chụp ảnh mọi màn trước và sau ở mỗi bước, cả sáng và tối. |
+| Phông tải từ Google Fonts: phụ thuộc mạng ngoài. | Cân nhắc tự chứa phông ở G2. |
+
+---
+
+## 7. Câu hỏi cần quyết
+
+1. **Hướng thiết kế:** A, B hay C? Đề xuất: A cho chế độ sáng, C cho chế độ tối.
+2. **Cấu trúc bài viết:** giữ bốn mục cố định (đề xuất) hay gộp thành một trang viết tự do?
+3. **Định dạng lưu:** Markdown (đề xuất). Chấp nhận không có màu chữ và gạch chân?
+4. **Admin đầu tiên:** email nào sẽ nằm trong `Admin__Emails`?
+5. **Quên mật khẩu:** có làm luồng tự phục vụ (A7) không? Đề xuất có: hiện nay người quên mật khẩu không có cách nào vào lại.
+6. **Xoá tài khoản từ admin:** xoá hẳn ngay (đề xuất, kèm gõ lại email), hay bắt buộc khoá trước một thời gian rồi mới xoá?
+7. **Ưu tiên:** theo thứ tự ở mục 5, hay làm xong hẳn một mạch trước?
+8. **Phông chữ:** tiếp tục dùng Google Fonts hay tự chứa trong app?
