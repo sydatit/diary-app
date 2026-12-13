@@ -1,6 +1,6 @@
 # Kế hoạch: làm lại giao diện, trang admin, ô soạn thảo kiểu Notion
 
-Trạng thái: **D0 — khảo sát và kế hoạch** (2026-12-13). Tài liệu này không đổi code ứng dụng.
+Trạng thái: **đã chốt các quyết định** (2026-12-13), xem mục 7. Đang làm G1 và G2.
 
 Ba việc người dùng yêu cầu:
 
@@ -108,22 +108,22 @@ Mỗi hướng có mockup HTML tĩnh của màn viết và màn danh sách (`moc
 - Danh sách: trích đoạn hai dòng, nhãn nhỏ cho tâm trạng, thèm, stress, giờ ngủ.
 - Biểu tượng tâm trạng vẽ bằng SVG riêng, không dùng emoji.
 
-**Đề xuất:** A làm chế độ sáng và bảng màu của C làm chế độ tối. App đã có sẵn cơ chế sáng/tối, nên đây là một cặp, không phải chọn một bỏ một. B là phương án nếu muốn giống Notion nhất.
+**Đã chốt:** A là giao diện mặc định (sáng). Chế độ tối dùng bảng màu của C, người dùng tự bật nếu muốn. B không làm.
+
+Phông chữ (Lora, Be Vietnam Pro) **tự chứa trong app**, bỏ Google Fonts.
 
 ### 2.2 Các bước (mỗi bước một PR)
 
 | Bước | Nội dung | Cách kiểm |
 | --- | --- | --- |
-| G1 | Tách `global.css` thành các file theo màn và component. Không đổi hình. | Chụp mọi màn trước và sau, so ảnh phải trùng. Test và build qua. |
-| G2 | Đổi `tokens.css` theo hướng đã chọn: màu sáng/tối, phông, thang cỡ chữ, khoảng cách, bo góc, bóng. | Ảnh chụp mọi màn 375/1280, sáng/tối. Kiểm độ tương phản chữ đạt AA. |
+| G1 | Tách `global.css` thành các file theo màn và component. Không đổi hình. Đưa script chụp ảnh (Playwright, chạy tay, không chạy trong CI) vào repo. | Chụp mọi màn trước và sau, so ảnh phải trùng. Test và build qua. |
+| G2 | Đổi `tokens.css`: A cho sáng (mặc định), C cho tối; thang cỡ chữ, khoảng cách, bo góc, bóng. Tự chứa phông Lora và Be Vietnam Pro, bỏ Google Fonts. | Ảnh chụp mọi màn 375/1280, sáng/tối. Kiểm độ tương phản chữ đạt AA. Không còn request nào tới Google Fonts. |
 | G3 | Khung app và component nền: sidebar, topbar, thanh tab, nút, ô nhập, thẻ, hộp thoại, toast. | Ảnh chụp. Đi bằng bàn phím thấy rõ vòng focus. |
 | G4 | Màn viết: dải check-in gọn, trang viết liền mạch. Vẫn dùng `<textarea>`, chưa đổi editor. | Ảnh chụp. Test màn viết qua. Thử lưu, sửa, xoá, ghi âm trên bản tạm. |
 | G5 | Danh sách và thẻ bài viết: trích đoạn hai dòng, nhãn, trạng thái rỗng, tìm kiếm. | Ảnh chụp với 0, 1 và nhiều bài. |
 | G6 | Trang Hôm nay: khối số ngày, thẻ số liệu, biểu đồ theo màu mới. | Ảnh chụp với tài khoản mới và tài khoản có dữ liệu. |
 | G7 | Đăng nhập, đăng ký, xác minh email, cài đặt. | Ảnh chụp. Test các màn này qua. |
 | G8 | Biểu tượng tâm trạng SVG. Rà soát cuối: tương phản, `prefers-reduced-motion`, vùng chạm tối thiểu 44 px. | Ảnh chụp cuối cùng toàn bộ màn. |
-
-Tuỳ chọn, nên làm cùng G1: đưa script chụp ảnh (Playwright, chạy tay, không chạy trong CI) vào repo để mọi bước sau dùng chung.
 
 ---
 
@@ -144,8 +144,12 @@ Giới hạn cần nói rõ: nhật ký không được mã hoá ở phía ngư�
 ### 3.2 Phân quyền
 
 - Dùng vai trò của Identity: một role tên `Admin` (bảng đã có sẵn).
-- **Admin đầu tiên** tạo bằng biến môi trường `Admin__Emails` (danh sách email, đặt trong `.env` trên máy chủ, không commit). Khi API khởi động: tạo role nếu chưa có, gán cho các tài khoản đã xác minh có email trong danh sách. Chạy lại nhiều lần không sao.
-- Bản đầu không có nút "cấp quyền admin" trên giao diện. Thêm bớt admin bằng cách sửa biến môi trường.
+- **Admin đầu tiên là một tài khoản tạo sẵn.** Email và mật khẩu ban đầu lấy từ biến môi trường `Admin__Email` và `Admin__InitialPassword`, đặt trong `.env` trên máy chủ. Mật khẩu không nằm trong repo và không viết cứng trong code. Email mặc định đề xuất: `admin@unplug.datnguyen.site`.
+- Khi API khởi động: tạo role nếu chưa có. **Chỉ khi chưa có admin nào** và cả hai biến đều có giá trị thì mới tạo tài khoản này, đánh dấu email đã xác minh và gán role. Đã có admin thì không làm gì, kể cả khi biến môi trường đổi.
+- Tài khoản tạo sẵn mang cờ **bắt buộc đổi mật khẩu** (`MustChangePassword`). Chừng nào cờ còn bật, mọi API đều trả 403 với mã `PasswordChangeRequired`, trừ: xem profile, đổi mật khẩu, đăng xuất. Đổi xong thì tắt cờ và thu hồi mọi phiên cũ.
+- Mật khẩu ban đầu có thể không đạt luật mật khẩu của Identity (mặc định đòi chữ thường và ký tự đặc biệt). Bước tạo sẵn ghi thẳng mật khẩu đã băm, bỏ qua luật này; **mật khẩu mới thì phải đạt luật**.
+- App hiện chưa có chức năng đổi mật khẩu. Phải làm thêm: endpoint đổi mật khẩu, màn đổi mật khẩu bắt buộc, và mục đổi mật khẩu trong Cài đặt.
+- Bản đầu không có nút "cấp quyền admin" trên giao diện.
 - Endpoint admin kiểm vai trò **từ DB ở mỗi request**, không tin claim trong token (token sống 30 ngày). Gỡ quyền là có hiệu lực ngay.
 - `GET /api/users/profile` trả thêm `isAdmin` để web biết có hiện mục Admin hay không. Việc chặn thật sự luôn ở phía API.
 
@@ -156,8 +160,8 @@ Giới hạn cần nói rõ: nhật ký không được mã hoá ở phía ngư�
 | Danh sách người dùng | Tên, email, đã xác minh chưa, ngày tạo, lần hoạt động gần nhất, số bài, ngày bài gần nhất, trạng thái khoá, có phải admin. Có phân trang và tìm theo tên hoặc email. |
 | Khoá / mở khoá | Cột riêng `DisabledAt`, không dùng chung `LockoutEnd` (cột đó dành cho nhập sai mật khẩu và tự hết hạn). Khoá thì đổi security stamp để đá mọi phiên. Đăng nhập trả mã `AccountDisabled` với thông báo riêng. |
 | Đăng xuất mọi thiết bị | Đổi security stamp của người đó. |
-| Xoá tài khoản | Dùng lại đoạn xoá kèm bài viết và giờ ngủ. Trên web phải gõ lại email để xác nhận. |
-| Đặt lại mật khẩu | Admin **không tự đặt** mật khẩu cho người khác. Admin bấm "gửi email đặt lại mật khẩu". Việc này cần luồng quên mật khẩu tự phục vụ, hiện chưa có. |
+| Xoá tài khoản | **Phải khoá trước rồi mới xoá được.** Chỉ tài khoản đã bị khoá liên tục ít nhất 30 ngày mới xoá hẳn được (cấu hình bằng `Admin__DeleteAfterLockedDays`, mặc định 30). Mở khoá thì đếm lại từ đầu. Dùng lại đoạn xoá kèm bài viết và giờ ngủ. Trên web phải gõ lại email để xác nhận; danh sách hiện rõ còn bao nhiêu ngày nữa mới xoá được. |
+| Đặt lại mật khẩu | Admin **không tự đặt** mật khẩu cho người khác. Admin bấm "gửi email đặt lại mật khẩu". Việc này dùng luồng quên mật khẩu tự phục vụ (đã chốt là có làm). |
 | Gửi lại mã xác minh | Cho tài khoản đăng ký xong chưa xác minh. |
 
 Chốt chặn:
@@ -166,20 +170,21 @@ Chốt chặn:
 - Không xoá hoặc khoá admin cuối cùng.
 - Mỗi thao tác admin ghi một dòng vào bảng nhật ký thao tác: ai, làm gì, với ai, lúc nào.
 
-Cột mới trên `AspNetUsers`: `CreatedAt` (null với tài khoản cũ), `LastActiveAt` (ghi tối đa một lần mỗi giờ để không ghi DB ở mọi request), `DisabledAt`.
+Cột mới trên `AspNetUsers`: `CreatedAt` (null với tài khoản cũ), `LastActiveAt` (ghi tối đa một lần mỗi giờ để không ghi DB ở mọi request), `DisabledAt`, `MustChangePassword`.
 
 ### 3.4 Các bước
 
 | Bước | Nội dung | Cách kiểm |
 | --- | --- | --- |
-| A1 | API: thêm `CreatedAt`, `LastActiveAt`, `DisabledAt` + migration. Ghi `LastActiveAt`. | Test: đăng ký có `CreatedAt`; gọi API làm `LastActiveAt` nhích lên, không nhích quá một lần mỗi giờ. |
-| A2 | API: role `Admin`, gán từ `Admin__Emails`, `isAdmin` trong profile, policy kiểm vai trò từ DB. | Test: email trong danh sách thành admin; người thường gọi `/api/admin/*` bị từ chối; gỡ quyền có hiệu lực ngay. |
-| A3 | API: `GET /api/admin/users` có phân trang và tìm kiếm. | Test: số bài đúng; **không lộ nội dung bài viết**; người thường bị từ chối. |
-| A4 | Web: trang `/admin` với danh sách và ô tìm. Chỉ hiện mục Admin khi `isAdmin`. Tải lười. | Test component. Ảnh chụp 375/1280. |
-| A5 | API + web: khoá, mở khoá, đăng xuất mọi thiết bị. | Test: tài khoản bị khoá không đăng nhập được, token cũ bị từ chối; không tự khoá mình được. |
-| A6 | API + web: xoá tài khoản, bảng nhật ký thao tác admin. | Test: bài viết và giờ ngủ bị xoá theo; không xoá được admin cuối cùng; có dòng nhật ký. |
-| A7 | Quên mật khẩu tự phục vụ: gửi mã qua email, đặt mật khẩu mới, thu hồi mọi phiên. | Test API theo mẫu của xác minh email (hết hạn, sai quá số lần, chờ giữa hai lần gửi). Test web. |
-| A8 | Nút admin "gửi email đặt lại mật khẩu" và "gửi lại mã xác minh". | Test: thư được gửi vào hòm thư giả; admin không nhìn thấy mã. |
+| A1 | API: thêm `CreatedAt`, `LastActiveAt`, `DisabledAt`, `MustChangePassword` + migration. Ghi `LastActiveAt`. | Test: đăng ký có `CreatedAt`; gọi API làm `LastActiveAt` nhích lên, không nhích quá một lần mỗi giờ. |
+| A2 | API: role `Admin`, tạo sẵn admin từ `Admin__Email` + `Admin__InitialPassword`, `isAdmin` và `mustChangePassword` trong profile, policy kiểm vai trò từ DB, endpoint đổi mật khẩu, chặn mọi API khác khi cờ còn bật. | Test: chưa có admin thì tạo, có rồi thì không tạo thêm; thiếu biến thì không tạo; admin mới bị 403 `PasswordChangeRequired` ở mọi nơi cho tới khi đổi; đổi xong token cũ hết hiệu lực; người thường gọi `/api/admin/*` bị từ chối. |
+| A3 | Web: màn đổi mật khẩu bắt buộc (hiện ngay sau đăng nhập khi cờ bật, không đi đâu khác được) và mục đổi mật khẩu trong Cài đặt. | Test component. Trên bản tạm: đăng nhập bằng tài khoản tạo sẵn, bị ép đổi, đổi xong vào được app. |
+| A4 | API: `GET /api/admin/users` có phân trang và tìm kiếm. | Test: số bài đúng; **không lộ nội dung bài viết**; người thường bị từ chối. |
+| A5 | Web: trang `/admin` với danh sách và ô tìm. Chỉ hiện mục Admin khi `isAdmin`. Tải lười. | Test component. Ảnh chụp 375/1280. |
+| A6 | API + web: khoá, mở khoá, đăng xuất mọi thiết bị. | Test: tài khoản bị khoá không đăng nhập được, token cũ bị từ chối; không tự khoá mình được. |
+| A7 | API + web: xoá tài khoản sau khi đã khoá đủ số ngày, bảng nhật ký thao tác admin. | Test: chưa khoá hoặc khoá chưa đủ ngày thì bị từ chối; mở khoá rồi khoá lại thì đếm lại; bài viết và giờ ngủ bị xoá theo; không xoá được admin cuối cùng; có dòng nhật ký. |
+| A8 | Quên mật khẩu tự phục vụ: gửi mã qua email, đặt mật khẩu mới, thu hồi mọi phiên. | Test API theo mẫu của xác minh email (hết hạn, sai quá số lần, chờ giữa hai lần gửi). Test web. |
+| A9 | Nút admin "gửi email đặt lại mật khẩu" và "gửi lại mã xác minh". | Test: thư được gửi vào hòm thư giả; admin không nhìn thấy mã. |
 
 ---
 
@@ -208,7 +213,7 @@ Nhận xét:
 - **Milkdown** lấy Markdown làm gốc, hợp về dữ liệu, nhưng cộng đồng và tài liệu nhỏ hơn TipTap.
 - **TipTap** là điểm cân bằng: MIT, nền ProseMirror đã dùng rộng rãi, đủ extension cho mọi thứ được yêu cầu, giao diện tự dựng nên khớp với thiết kế mới.
 
-### 4.2 Đề xuất: TipTap, lưu Markdown
+### 4.2 Lựa chọn: TipTap, lưu Markdown (đã chốt)
 
 Đã thử nhanh trên Chrome headless ở 375 px:
 
@@ -228,7 +233,7 @@ Vì sao lưu Markdown, không lưu JSON hay HTML:
 
 Đánh đổi: không có màu chữ hay gạch chân; Markdown có thể bị chuẩn hoá nhẹ khi lưu lại.
 
-Cấu trúc: **giữ bốn trường** như hiện nay. Trên giao diện chúng hiện thành một trang liền với bốn tiêu đề cố định, mỗi mục là một editor nhỏ dùng chung một thanh công cụ. Lý do: trang Hôm nay và các số liệu đang đọc riêng "Biết ơn" và "Làm tốt"; gộp thành một trang tự do thì phải làm lại cả những chỗ đó.
+Cấu trúc (đã chốt): **giữ bốn trường** như hiện nay. Trên giao diện chúng hiện thành một trang liền với bốn tiêu đề cố định, mỗi mục là một editor nhỏ dùng chung một thanh công cụ. Lý do: trang Hôm nay và các số liệu đang đọc riêng "Biết ơn" và "Làm tốt"; gộp thành một trang tự do thì phải làm lại cả những chỗ đó.
 
 ### 4.3 Chuyển dữ liệu cũ, không mất gì
 
@@ -280,15 +285,15 @@ Ba mạch gần như độc lập. Chỗ chạm nhau duy nhất là màn viết:
 
 1. **G1, G2** — nền giao diện, thấy thay đổi ngay.
 2. **E1** — thử editor trên máy thật sớm, vì đây là rủi ro lớn nhất và có thể đổi lựa chọn thư viện.
-3. **A1, A2, A3, A4** — admin xem được danh sách người dùng.
+3. **A1, A2, A3, A4, A5** — tài khoản admin tạo sẵn, đổi mật khẩu, xem được danh sách người dùng.
 4. **G3, G4, G5** — khung app, màn viết, danh sách.
 5. **E2, E3, E4, E5** — editor mới vào màn viết.
 6. **E6, E7** — thanh công cụ và ghi âm.
-7. **A5, A6** — khoá và xoá.
+7. **A6, A7** — khoá, rồi xoá sau khi khoá đủ ngày.
 8. **G6, G7, G8** — các màn còn lại và rà soát cuối.
-9. **A7, A8, E8, E9** — quên mật khẩu, menu `/`, dọn dẹp.
+9. **A8, A9, E8, E9** — quên mật khẩu, menu `/`, dọn dẹp.
 
-Tổng cộng 25 PR nhỏ. Có thể dừng sau bất kỳ bước nào mà app vẫn chạy đúng.
+Tổng cộng 26 PR nhỏ. Có thể dừng sau bất kỳ bước nào mà app vẫn chạy đúng.
 
 ---
 
@@ -303,19 +308,22 @@ Tổng cộng 25 PR nhỏ. Có thể dừng sau bất kỳ bước nào mà app 
 | Bundle tăng từ 81 kB lên khoảng 235 kB gzip. | Tải lười editor, chỉ nạp khi vào màn viết. |
 | `@tiptap/markdown` còn mới, có thể chuẩn hoá Markdown khác đi giữa các bản. | Ghim phiên bản. Test nạp-rồi-xuất với bộ bài mẫu. |
 | jsdom mô phỏng `contenteditable` kém, test editor dễ giả. | Test qua lệnh của editor, không giả lập gõ phím. Phần gõ thật kiểm bằng trình duyệt headless và máy thật. |
-| Admin là quyền mạnh: xoá nhầm, lộ dữ liệu. | Kiểm vai trò từ DB mỗi request, DTO liệt kê từng trường, gõ lại email khi xoá, chặn tự xoá và xoá admin cuối, nhật ký thao tác. |
+| Admin là quyền mạnh: xoá nhầm, lộ dữ liệu. | Kiểm vai trò từ DB mỗi request, DTO liệt kê từng trường, phải khoá đủ 30 ngày mới xoá được, gõ lại email khi xoá, chặn tự xoá và xoá admin cuối, nhật ký thao tác. |
+| Tài khoản admin tạo sẵn có mật khẩu ban đầu yếu và ai biết cũng đăng nhập được trước khi chủ đổi. | Mật khẩu chỉ nằm trong `.env` trên máy chủ. Cờ bắt buộc đổi chặn mọi API khác. Đăng nhập và đổi mật khẩu **ngay sau khi deploy A2 và A3**. Chỉ tạo khi chưa có admin, nên không ai tạo lại được bằng cách đổi biến môi trường. Xoá `Admin__InitialPassword` khỏi `.env` sau khi đổi xong. |
 | Làm lại giao diện gây lỗi hiển thị mà test không bắt được. | Chụp ảnh mọi màn trước và sau ở mỗi bước, cả sáng và tối. |
-| Phông tải từ Google Fonts: phụ thuộc mạng ngoài. | Cân nhắc tự chứa phông ở G2. |
+| Phông tự chứa làm bản build nặng thêm. | Chỉ lấy các độ đậm đang dùng, định dạng woff2, chia theo bảng chữ (latin, vietnamese) để trình duyệt chỉ tải phần cần. |
 
 ---
 
-## 7. Câu hỏi cần quyết
+## 7. Quyết định (2026-12-13)
 
-1. **Hướng thiết kế:** A, B hay C? Đề xuất: A cho chế độ sáng, C cho chế độ tối.
-2. **Cấu trúc bài viết:** giữ bốn mục cố định (đề xuất) hay gộp thành một trang viết tự do?
-3. **Định dạng lưu:** Markdown (đề xuất). Chấp nhận không có màu chữ và gạch chân?
-4. **Admin đầu tiên:** email nào sẽ nằm trong `Admin__Emails`?
-5. **Quên mật khẩu:** có làm luồng tự phục vụ (A7) không? Đề xuất có: hiện nay người quên mật khẩu không có cách nào vào lại.
-6. **Xoá tài khoản từ admin:** xoá hẳn ngay (đề xuất, kèm gõ lại email), hay bắt buộc khoá trước một thời gian rồi mới xoá?
-7. **Ưu tiên:** theo thứ tự ở mục 5, hay làm xong hẳn một mạch trước?
-8. **Phông chữ:** tiếp tục dùng Google Fonts hay tự chứa trong app?
+| # | Câu hỏi | Quyết định |
+| --- | --- | --- |
+| 1 | Hướng thiết kế | **A (Giấy ấm) là mặc định, sáng.** Chế độ tối dùng bảng màu **C (Đêm tĩnh)**, người dùng tự bật. |
+| 2 | Cấu trúc bài viết | **Giữ bốn mục** như hiện tại. |
+| 3 | Định dạng lưu | **Markdown.** Chấp nhận không có màu chữ và gạch chân. |
+| 4 | Admin đầu tiên | **Tạo sẵn một tài khoản admin** từ biến môi trường (`Admin__Email`, `Admin__InitialPassword`), chỉ khi chưa có admin nào. **Bắt buộc đổi mật khẩu ở lần đăng nhập đầu.** |
+| 5 | Quên mật khẩu tự phục vụ | **Có làm.** |
+| 6 | Admin xoá tài khoản | **Phải khoá trước.** Khoá đủ 30 ngày (cấu hình được) mới xoá hẳn được. |
+| 7 | Thứ tự | Theo mục 5, xen kẽ ba mạch. |
+| 8 | Phông chữ | **Tự chứa trong app**, bỏ Google Fonts. |
