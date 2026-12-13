@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { BookOpen, Home, LogOut, PenLine, Settings } from 'lucide-react'
+import { BookOpen, Home, LogOut, PenLine, Settings, ShieldCheck } from 'lucide-react'
 import { Brand } from './Brand'
 import { ThemeToggle } from './ThemeToggle'
 import { useAuth } from '../auth/AuthContext'
@@ -32,6 +32,12 @@ export function Layout() {
               <span>{t(label)}</span>
             </NavLink>
           ))}
+          {profile?.isAdmin && (
+            <NavLink to="/admin" className="nav-link">
+              <ShieldCheck size={18} />
+              <span>{t('nav.admin')}</span>
+            </NavLink>
+          )}
         </nav>
         <div className="sidebar-user">
           <span className="avatar">{initial}</span>

@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.Authorization;
+using CranberryAPI.Auth;
 using CranberryAPI.Controllers;
 using CranberryAPI.Models;
 using CranberryAPI.Services;
@@ -88,9 +90,17 @@ builder.Services.AddAuthentication(options =>
         return;
       }
 
+      if (user.MustChangePassword) context.HttpContext.Items[PasswordChangeGate.ItemKey] = true;
+
       await ActivityTracker.TouchAsync(context.HttpContext.RequestServices, user);
     }
   };
+});
+
+builder.Services.AddScoped<IAuthorizationHandler, AdminRequirementHandler>();
+builder.Services.AddAuthorization(options =>
+{
+  options.AddPolicy(Policies.Admin, policy => policy.RequireAuthenticatedUser().AddRequirements(new AdminRequirement()));
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -104,6 +114,10 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
   using var scope = app.Services.CreateScope();
   var dbContext = scope.ServiceProvider.GetRequiredService<CranberryAPI.Models.CranberryAPIContext>();
   dbContext.Database.Migrate();
+
+  // First admin: only when there is none yet. See .env.example.
+  AdminSeeder.SeedAsync(scope.ServiceProvider, app.Configuration["Admin:Email"], app.Configuration["Admin:InitialPassword"])
+    .GetAwaiter().GetResult();
 }
 
 
@@ -122,6 +136,8 @@ else
 app.UseCors(MyAllowSpecificOrigins);
 
 app.UseAuthentication();
+
+app.UseMiddleware<PasswordChangeGate>();
 
 app.UseAuthorization();
 
