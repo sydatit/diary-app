@@ -20,7 +20,7 @@
 .checkin-item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 .checkin-head {
@@ -101,7 +101,7 @@
   /* One column; the date keeps to a single line. */
   .checkin {
     grid-template-columns: 1fr;
-    gap: 14px;
+    gap: 10px;
     padding: 14px 0;
   }
   .checkin-date {
@@ -121,12 +121,6 @@
   }
   .mood-emoji {
     font-size: 24px;
-  }
-  .level-step {
-    height: 36px;
-  }
-  .level-step::before {
-    inset: 10px 0;
   }
   .sheet {
     gap: 22px;

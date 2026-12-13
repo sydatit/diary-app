@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { mdToPlain, plainText, plainToDoc } from './entryText'
-import { firstLine } from './stats'
+import { foldText, matchesQuery, mdToPlain, plainText, plainToDoc } from './entryText'
+import { excerpt, firstLine } from './stats'
 import type { Journal } from '../types'
 
 const entry = (over: Partial<Journal>): Journal => ({
@@ -115,5 +115,48 @@ describe('firstLine (entry cards)', () => {
     expect(firstLine(entry({ win: '*thắng*', textFormat: 'md' }))).toBe('thắng')
     expect(firstLine(entry({ dayReflection: '- vẫn là gạch\ndòng 2' }))).toBe('- vẫn là gạch')
     expect(firstLine(entry({}))).toBe('')
+  })
+})
+
+describe('excerpt (entry cards)', () => {
+  it('runs the lines together as plain words', () => {
+    expect(excerpt(entry({ dayReflection: 'Đi bộ quanh hồ.\nChiều họp căng.' }))).toBe('Đi bộ quanh hồ. Chiều họp căng.')
+    expect(excerpt(entry({ dayReflection: '## Một ngày **yên**\n\n- [x] gọi cho mẹ\n- [ ] ngủ sớm\n\n> ổn', textFormat: 'md' }))).toBe(
+      'Một ngày yên · gọi cho mẹ · ngủ sớm · ổn',
+    )
+  })
+
+  it('drops typed list dashes of an old entry, skips empty lines and dividers', () => {
+    expect(excerpt(entry({ dayReflection: 'Mệt:\n- xem video\n\n- trả lời tin' }))).toBe('Mệt: xem video · trả lời tin')
+    expect(excerpt(entry({ dayReflection: '---\n\nsau vạch', textFormat: 'md' }))).toBe('sau vạch')
+  })
+
+  it('falls back through the other texts and is cut when very long', () => {
+    expect(excerpt(entry({ gratitude: 'cà phê sáng' }))).toBe('cà phê sáng')
+    expect(excerpt(entry({}))).toBe('')
+    const long = excerpt(entry({ dayReflection: 'chữ '.repeat(200) }))
+    expect(long.length).toBeLessThanOrEqual(241)
+    expect(long.endsWith('…')).toBe(true)
+  })
+})
+
+describe('search', () => {
+  it('folds Vietnamese marks', () => {
+    expect(foldText('Sáng Đẹp trời, ĐƯỜNG vắng')).toBe('sang dep troi, duong vang')
+  })
+
+  it('without marks finds every marked form; with marks only that spelling', () => {
+    const e = entry({ dayReflection: 'Sáng đi bộ', win: 'Ngủ **sớm**', textFormat: 'md' })
+    expect(matchesQuery(e, 'sang')).toBe(true)
+    expect(matchesQuery(e, ' DI BO ')).toBe(true)
+    expect(matchesQuery(e, 'sáng')).toBe(true)
+    expect(matchesQuery(e, 'sảng')).toBe(false)
+    expect(matchesQuery(e, 'ngủ sớm')).toBe(true)
+    expect(matchesQuery(e, '**')).toBe(false)
+    expect(matchesQuery(e, '')).toBe(true)
+  })
+
+  it('matches text typed with combining marks against precomposed text', () => {
+    expect(matchesQuery(entry({ dayReflection: 'sáng' }), 'sa\u0301ng')).toBe(true)
   })
 })

@@ -33,14 +33,7 @@ export function computeStats(profile: UserProfile, journals: Journal[], sleep: S
     return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null
   }
 
-  // Consecutive days with a reflection, ending today (or yesterday if today isn't written yet).
-  const days = new Set(journals.map((j) => normalize(j.date)))
-  let streak = 0
-  let cursor = days.has(toISODate(today)) ? today : addDays(today, -1)
-  while (days.has(toISODate(cursor))) {
-    streak++
-    cursor = addDays(cursor, -1)
-  }
+  const streak = streakOf(journals)
 
   return {
     dayNumber,
@@ -59,6 +52,19 @@ export function computeStats(profile: UserProfile, journals: Journal[], sleep: S
     streak,
     entries7: recent.length,
   }
+}
+
+/** Consecutive days with a reflection, ending today (or yesterday if today isn't written yet). */
+export function streakOf(journals: Journal[]): number {
+  const today = startOfDay(new Date())
+  const days = new Set(journals.map((j) => normalize(j.date)))
+  let streak = 0
+  let cursor = days.has(toISODate(today)) ? today : addDays(today, -1)
+  while (days.has(toISODate(cursor))) {
+    streak++
+    cursor = addDays(cursor, -1)
+  }
+  return streak
 }
 
 function normalize(date: string): string {
@@ -134,6 +140,28 @@ export function firstLine(j: Journal): string {
       .split('\n')
       .find((l) => l.trim())
     if (line) return line.trim()
+  }
+  return ''
+}
+
+/**
+ * The opening of an entry for its card, as plain words on one run of text (the card shows two lines of it).
+ * Lines are joined: with a space after a sentence, with " · " after a line that has no end mark (a list item).
+ */
+export function excerpt(j: Journal, max = 240): string {
+  for (const field of ['dayReflection', 'win', 'gratitude', 'improvement'] as const) {
+    const lines = plainText(j, field)
+      .split('\n')
+      // an old plain-text entry may have typed list dashes: a preview does not need them
+      .map((l) => l.replace(/\s+/g, ' ').trim().replace(/^[-*+•]\s+/, ''))
+      .filter(Boolean)
+    if (!lines.length) continue
+    let out = lines[0]
+    for (const line of lines.slice(1)) {
+      if (out.length >= max) break
+      out += (/[.!?…:;,]$/.test(out) ? ' ' : ' · ') + line
+    }
+    return out.length > max ? [...out].slice(0, max).join('').trimEnd() + '…' : out
   }
   return ''
 }

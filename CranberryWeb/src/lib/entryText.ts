@@ -97,3 +97,26 @@ export function plainText(entry: Pick<Journal, TextField | 'textFormat'>, field:
   const value = entry[field] ?? ''
   return entry.textFormat === 'md' ? mdToPlain(value) : value
 }
+
+/** Lower case, without Vietnamese tone and vowel marks: "Sáng đẹp" -> "sang dep". */
+export function foldText(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+}
+
+/**
+ * Whether an entry's words contain the search text. Typed without marks ("sang") it finds every
+ * marked form ("sáng", "sang", "sảng"); typed with marks it finds only that spelling.
+ */
+export function matchesQuery(entry: Pick<Journal, TextField | 'textFormat'>, query: string): boolean {
+  const q = query.trim().normalize('NFC').toLowerCase()
+  if (!q) return true
+  const loose = foldText(q) === q
+  return TEXT_FIELDS.some((f) => {
+    const text = plainText(entry, f)
+    return (loose ? foldText(text) : text.normalize('NFC').toLowerCase()).includes(q)
+  })
+}

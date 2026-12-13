@@ -1,11 +1,7 @@
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {
-  .stats {
+  .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  /* an odd tile out spans the row instead of leaving a hole */
-  .stats > .stat:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
   }
   .auth {
     grid-template-columns: 1fr;
@@ -131,6 +127,9 @@
   .chart-line {
     stroke-width: 3.5;
   }
+  .chart-line-soft {
+    stroke-width: 2.5;
+  }
   .chart-dot {
     stroke-width: 3;
   }
@@ -151,8 +150,17 @@
   .otp input {
     height: 50px;
   }
+  .hero-label {
+    font-size: 19px;
+  }
+  .stats-title {
+    padding: 12px 16px 10px;
+  }
+  .stat {
+    padding: 12px 16px 14px;
+  }
   .stat-value {
-    font-size: 22px;
+    font-size: 26px;
   }
   .grid-2 {
     grid-template-columns: 1fr;

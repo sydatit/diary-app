@@ -2,19 +2,24 @@ import type { DayPoint } from '../lib/stats'
 import { levelColor, moodOf } from '../lib/stats'
 import { useI18n } from '../i18n'
 
-/** Bars = urge to grab the phone (1–10, coloured by level), line = stress (1–10), emoji row = mood. */
+/**
+ * Bars = urge to grab the phone (1–10, coloured by level), line = stress on the same 1–10 scale, emoji row = mood.
+ * A bar's height says the level; its colour only repeats it.
+ */
 export function TrendChart({ data }: { data: DayPoint[] }) {
   const { t, fmt } = useI18n()
   const W = 640
   const H = 212
   const padX = 8
+  const left = 66 // same as the bedtime chart under it, so the days line up; holds the scale's numbers
   const top = 12
   const bottom = 62
   const plotH = H - top - bottom
-  const step = (W - padX * 2) / data.length
+  const step = (W - left - padX) / data.length
   const barW = Math.min(22, step * 0.5)
+  const base = top + plotH
 
-  const x = (i: number) => padX + step * i + step / 2
+  const x = (i: number) => left + step * i + step / 2
   const y = (v: number) => top + plotH - (v / 10) * plotH
 
   const pts = data.map((d, i) => (d.stress == null ? null : ([x(i), y(d.stress)] as const)))
@@ -33,29 +38,33 @@ export function TrendChart({ data }: { data: DayPoint[] }) {
   return (
     <div className="chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('dash.last14')}>
-        {[0.25, 0.5, 0.75, 1].map((g) => (
-          <line key={g} x1={0} x2={W} y1={top + plotH * (1 - g)} y2={top + plotH * (1 - g)} className="chart-grid" />
+        {[5, 10].map((v) => (
+          <g key={v}>
+            <line x1={left} x2={W} y1={y(v)} y2={y(v)} className="chart-grid" />
+            <text x={left - 8} y={y(v)} className="chart-label" textAnchor="end" dominantBaseline="middle">
+              {v}
+            </text>
+          </g>
         ))}
-        <line x1={0} x2={W} y1={top + plotH} y2={top + plotH} className="chart-axis" />
+        <line x1={left} x2={W} y1={base} y2={base} className="chart-axis" />
         {data.map((d, i) => {
           const logged = d.urge != null
-          const h = logged ? Math.max(3, top + plotH - y(d.urge!)) : 3
+          const h = logged ? Math.max(3, base - y(d.urge!)) : 3
+          // Square on the baseline, rounded at the data end.
+          const r = Math.min(4, h)
+          const [l, rt, t0] = [x(i) - barW / 2, x(i) + barW / 2, base - h]
           const stress = d.stress != null ? ` · ${t('chart.stress', { n: d.stress })}` : ''
           return (
             <g key={i}>
               <title>
                 {fmt.short(d.date)}: {logged ? `${t('chart.urge', { n: d.urge! })}${stress} · ${t(moodOf(d.mood!).label)}` : t('chart.noEntry')}
               </title>
-              <rect
-                x={x(i) - barW / 2}
-                y={top + plotH - h}
-                width={barW}
-                height={h}
-                rx={4}
+              <path
+                d={`M${l},${base}V${t0 + r}Q${l},${t0} ${l + r},${t0}H${rt - r}Q${rt},${t0} ${rt},${t0 + r}V${base}Z`}
                 className={`chart-bar${logged ? '' : ' empty'}`}
                 style={logged ? { fill: levelColor(d.urge!) } : undefined}
               />
-              <text x={x(i)} y={top + plotH + 18} className="chart-label" textAnchor="middle">
+              <text x={x(i)} y={base + 18} className="chart-label" textAnchor="middle">
                 {i % 2 === data.length % 2 || data.length <= 7 ? fmt.dayNum(d.date) : ''}
               </text>
               {d.mood != null && (

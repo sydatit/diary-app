@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Activity, Flame, Heart, Moon, PenLine, Smile, Sparkles, Star, Waves } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useJournals } from '../lib/useJournals'
-import { computeStats, findByDate, lastNDays, moodOf, stressLabel, urgeLabel } from '../lib/stats'
+import { computeStats, findByDate, lastNDays, levelColor, moodOf, stressLabel, urgeLabel } from '../lib/stats'
 import { normalizeDate, parseDate, toISODate } from '../lib/date'
 import { plainText } from '../lib/entryText'
 import { useI18n, type TKey } from '../i18n'
@@ -11,7 +11,7 @@ import { TrendChart } from '../components/TrendChart'
 import { BedtimeChart } from '../components/BedtimeChart'
 import { BedtimeButton } from '../components/BedtimeButton'
 import { useSleep } from '../lib/useSleep'
-import { bedtimeByDate, bedtimeLabel } from '../lib/sleep'
+import { bedtimeByDate, bedtimeColor, bedtimeLabel } from '../lib/sleep'
 import { EntryCard } from '../components/EntryCard'
 import { Spinner } from '../components/Spinner'
 import { Alert } from '../components/Alert'
@@ -40,6 +40,7 @@ export default function Dashboard() {
   const prevMilestone = [...MILESTONES].reverse().find((m) => m <= s.dayNumber) ?? 0
   const progress = (s.dayNumber - prevMilestone) / (nextMilestone - prevMilestone)
   const start = parseDate(profile.detoxStartDate)
+  const hasChart = days.some((d) => d.urge != null || d.bedtime != null)
   // The newest entry with something to be glad about, as plain words.
   const highlight = journals
     .map((j) => ({ date: j.date, gratitude: plainText(j, 'gratitude').trim(), win: plainText(j, 'win').trim() }))
@@ -75,7 +76,10 @@ export default function Dashboard() {
           <div className="milestone">
             <div className="milestone-text">
               <span>{t('dash.nextMilestone')}</span>
-              <strong>{t('dash.milestoneDays', { n: nextMilestone })}</strong>
+              <strong>
+                {t('dash.milestoneDays', { n: nextMilestone })}
+                <small> · {t('dash.milestoneLeft', { n: nextMilestone - s.dayNumber })}</small>
+              </strong>
             </div>
             <div className="bar">
               <span style={{ width: `${Math.min(100, Math.max(4, progress * 100))}%` }} />
@@ -92,41 +96,50 @@ export default function Dashboard() {
             <Sparkles size={16} /> {t('dash.reflectedToday')}
           </Link>
         )}
+        {(s.streak > 0 || s.entries7 > 0) && (
+          <p className="hero-streak">
+            <Flame size={15} aria-hidden />
+            {s.streak > 0 && <strong>{t(s.streak === 1 ? 'dash.streak_one' : 'dash.streak_other', { n: s.streak })}</strong>}
+            <span>{t('dash.weekCount', { n: s.entries7 })}</span>
+          </p>
+        )}
       </section>
 
       <BedtimeButton sleep={sleep} log={log} undo={undo} />
 
-      <section className="stats">
-        <Stat
-          icon={<Activity size={18} />}
-          label={t('dash.avgStress')}
-          value={s.avgStress7 == null ? '—' : s.avgStress7.toFixed(1)}
-          sub={s.avgStress7 == null ? t('common.noEntriesYet') : t(stressLabel(s.avgStress7))}
-        />
-        <Stat
-          icon={<Smile size={18} />}
-          label={t('dash.avgMood')}
-          value={s.avgMood7 == null ? '—' : moodOf(s.avgMood7).emoji}
-          sub={s.avgMood7 == null ? t('common.noEntriesYet') : t(moodOf(s.avgMood7).label)}
-        />
-        <Stat
-          icon={<Waves size={18} />}
-          label={t('dash.avgUrge')}
-          value={s.avgUrge7 == null ? '—' : s.avgUrge7.toFixed(1)}
-          sub={s.avgUrge7 == null ? t('common.noEntriesYet') : t(urgeLabel(s.avgUrge7))}
-        />
-        <Stat
-          icon={<Moon size={18} />}
-          label={t('dash.avgBedtime')}
-          value={s.avgBedtime7 ?? '—'}
-          sub={s.avgBedtime7 == null ? t('dash.noBedtimeYet') : t(bedtimeLabel(s.avgBedtime7))}
-        />
-        <Stat
-          icon={<Flame size={18} />}
-          label={t('dash.streak')}
-          value={String(s.streak)}
-          sub={t(s.streak === 1 ? 'dash.streakSub_one' : 'dash.streakSub_other', { n: s.entries7 })}
-        />
+      <section className="stats" aria-labelledby="stats-title">
+        <h2 id="stats-title" className="stats-title">
+          {t('dash.week')}
+        </h2>
+        <div className="stats-grid">
+          <Stat
+            icon={<Activity size={15} />}
+            label={t('dash.avgStress')}
+            value={s.avgStress7 == null ? '—' : s.avgStress7.toFixed(1)}
+            sub={s.avgStress7 == null ? t('common.noEntriesYet') : t(stressLabel(s.avgStress7))}
+            color={s.avgStress7 == null ? undefined : levelColor(s.avgStress7)}
+          />
+          <Stat
+            icon={<Waves size={15} />}
+            label={t('dash.avgUrge')}
+            value={s.avgUrge7 == null ? '—' : s.avgUrge7.toFixed(1)}
+            sub={s.avgUrge7 == null ? t('common.noEntriesYet') : t(urgeLabel(s.avgUrge7))}
+            color={s.avgUrge7 == null ? undefined : levelColor(s.avgUrge7)}
+          />
+          <Stat
+            icon={<Smile size={15} />}
+            label={t('dash.avgMood')}
+            value={s.avgMood7 == null ? '—' : moodOf(s.avgMood7).emoji}
+            sub={s.avgMood7 == null ? t('common.noEntriesYet') : t(moodOf(s.avgMood7).label)}
+          />
+          <Stat
+            icon={<Moon size={15} />}
+            label={t('dash.avgBedtime')}
+            value={s.avgBedtime7 ?? '—'}
+            sub={s.avgBedtime7 == null ? t('dash.noBedtimeYet') : t(bedtimeLabel(s.avgBedtime7))}
+            color={s.avgBedtime7 == null ? undefined : bedtimeColor(s.avgBedtime7)}
+          />
+        </div>
       </section>
 
       <Alert>{error}</Alert>
@@ -139,11 +152,13 @@ export default function Dashboard() {
           <div className="center-pad">
             <Spinner />
           </div>
-        ) : (
+        ) : hasChart ? (
           <>
             <TrendChart data={days} />
             <BedtimeChart data={days} />
           </>
+        ) : (
+          <p className="chart-empty">{t('dash.chartEmpty')}</p>
         )}
       </section>
 
@@ -199,13 +214,19 @@ export default function Dashboard() {
   )
 }
 
-function Stat({ icon, label, value, sub }: { icon: ReactNode; label: string; value: string; sub?: string }) {
+/** One figure of the week. `color` is the level's colour, shown as a dot beside the word that names the level. */
+function Stat({ icon, label, value, sub, color }: { icon: ReactNode; label: string; value: string; sub: string; color?: string }) {
   return (
-    <div className="stat card">
-      <span className="stat-icon">{icon}</span>
-      <span className="stat-label">{label}</span>
-      <span className="stat-value">{value}</span>
-      {sub && <span className="stat-sub">{sub}</span>}
+    <div className="stat">
+      <span className="stat-label">
+        {icon}
+        {label}
+      </span>
+      <span className={`stat-value${value === '—' ? ' none' : ''}`}>{value}</span>
+      <span className="stat-sub">
+        {color && <i className="tag-dot" style={{ background: color } as CSSProperties} />}
+        {sub}
+      </span>
     </div>
   )
 }

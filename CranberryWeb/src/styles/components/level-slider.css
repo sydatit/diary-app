@@ -1,23 +1,41 @@
-/* ---------- Level (urge, stress): ten steps in a row ---------- */
+/* ---------- Level (urge, stress): a slider with ten notches ---------- */
+.level {
+  position: relative;
+}
+/* The real control: invisible, over the track, for the keyboard and screen readers. Pointers go to the track. */
+.level-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+/* The whole track is the touch target: 44 px tall, as wide as the strip. The bars drawn inside are what you see. */
 .level-scale {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
-  gap: 4px;
+  height: var(--control);
+  border-radius: 8px;
+  cursor: pointer;
+  /* up-and-down still scrolls the page; sideways slides */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-/* The button is the touch target; the bar drawn inside it is what you see. */
+.level-input:focus-visible + .level-scale {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 .level-step {
   position: relative;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  -webkit-tap-highlight-color: transparent;
 }
 .level-step::before {
   content: '';
   position: absolute;
-  inset: 9px 0;
+  inset: 16px 2px;
   border-radius: 5px;
   background: color-mix(in srgb, var(--text) 9%, transparent);
   transition: background 0.2s, inset 0.12s;
@@ -25,23 +43,12 @@
 .level-step.on::before {
   background: var(--level);
 }
+/* The chosen notch stands taller: the slider's handle. */
+.level-step.at::before {
+  inset: 10px 2px;
+}
 @media (hover: hover) {
-  .level-step:hover::before {
-    inset: 6px 0;
+  .level-step:not(.at):hover::before {
+    inset: 13px 2px;
   }
-}
-.level-step:focus-visible {
-  outline-offset: 0;
-}
-
-/* Ten dots: a level at a glance on an entry card. */
-.urge-dots {
-  display: inline-flex;
-  gap: 3px;
-}
-.urge-dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--border-strong);
 }

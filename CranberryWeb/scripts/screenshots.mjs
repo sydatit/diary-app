@@ -3,6 +3,7 @@
 //
 //   npm run build
 //   npm run screenshots -- out/before          # 375 and 1280 px, light and dark
+//   npm run screenshots -- out/before today journal   # only the screens whose name has one of these words
 //   ...change something, npm run build...
 //   npm run screenshots -- out/after
 //   npm run screenshots -- --compare out/before out/after
@@ -65,19 +66,33 @@ const JOURNALS = DAYS.map(([ago, mood, urgeLevel, stressLevel], i) => {
   const [dayReflection, gratitude, win, improvement] = TEXTS[i % TEXTS.length]
   return { journalId: 100 - i, date: day(ago), mood, urgeLevel, stressLevel, pickups: 0, dayReflection, gratitude, win, improvement, userId: USER_ID }
 })
+// One entry saved by the rich editor: its card must show the words, not the Markdown marks.
+Object.assign(JOURNALS[4], {
+  textFormat: 'md',
+  dayReflection: '## Một ngày **mưa**\n\n- [x] Dọn dẹp nhà cửa\n- [ ] Nấu *món mới*\n\n> Thấy yên.',
+})
 const SLEEP = ['22:40', '23:10', '00:20', '22:15', '23:30', '01:05', '22:50'].map((bedtime, i) => ({ date: day(i + 1), bedtime }))
 const PROFILE = { userId: USER_ID, userName: 'Minh', email: 'minh@example.com', detoxStartDate: day(40), baselinePickups: 90, dailyPickupGoal: 40 }
 
+// What the account holds. A screen picks one with `data`; the default is the account with history.
+const ACCOUNTS = {
+  full: { profile: PROFILE, journals: JOURNALS, sleep: SLEEP },
+  // signed up today, nothing written
+  fresh: { profile: { ...PROFILE, detoxStartDate: day(0) }, journals: [], sleep: [] },
+  // the first entry, written today
+  one: { profile: { ...PROFILE, detoxStartDate: day(0) }, journals: JOURNALS.slice(0, 1), sleep: [] },
+}
+
 const wrapped = (data) => ({ status: 'Success', message: '', data })
 
-function answer(method, path) {
+function answer(method, path, account) {
   if (method !== 'GET') return { status: 400, body: { status: 'Error', message: 'Screenshots are read-only.' } }
-  if (path === '/api/users/profile') return { body: PROFILE }
-  if (path === `/api/users/${USER_ID}`) return { body: wrapped(PROFILE) }
-  if (path === `/api/users/${USER_ID}/journals`) return { body: wrapped(JOURNALS) }
-  if (path === `/api/users/${USER_ID}/sleep`) return { body: wrapped(SLEEP) }
+  if (path === '/api/users/profile') return { body: account.profile }
+  if (path === `/api/users/${USER_ID}`) return { body: wrapped(account.profile) }
+  if (path === `/api/users/${USER_ID}/journals`) return { body: wrapped(account.journals) }
+  if (path === `/api/users/${USER_ID}/sleep`) return { body: wrapped(account.sleep) }
   const one = path.match(/\/journals\/(\d+)$/)
-  const journal = one && JOURNALS.find((j) => j.journalId === Number(one[1]))
+  const journal = one && account.journals.find((j) => j.journalId === Number(one[1]))
   if (journal) return { body: wrapped(journal) }
   return { status: 404, body: { status: 'Error', message: 'Not found.' } }
 }
@@ -109,6 +124,24 @@ const SCREENS = [
   { name: '05-journal', path: '/journal', ready: '.entry' },
   { name: '06-editor', path: `/journal/${JOURNALS[0].journalId}`, ready: '.editor' },
   { name: '07-settings', path: '/settings', ready: '.page' },
+  // The same screens for an account with nothing, and with one entry.
+  { name: '10-today-fresh', path: '/', ready: '.hero', data: 'fresh' },
+  { name: '11-journal-empty', path: '/journal', ready: '.empty', data: 'fresh' },
+  { name: '12-journal-one', path: '/journal', ready: '.entry', data: 'one' },
+  {
+    name: '13-journal-search',
+    path: '/journal',
+    ready: '.entry',
+    // typed without tone marks: finds "điện thoại"
+    then: (page) => page.fill('.search input', 'dien thoai'),
+  },
+  {
+    name: '14-journal-no-match',
+    path: '/journal',
+    ready: '.entry',
+    then: (page) => page.fill('.search input', 'leo núi'),
+    viewportOnly: true,
+  },
   // States a plain page load does not show: an open dialog, and where the keyboard focus is.
   {
     name: '08-dialog',
@@ -175,7 +208,7 @@ async function agreed(take) {
   throw new Error('Six loads of the same screen gave six different pictures.')
 }
 
-async function shoot(outDir) {
+async function shoot(outDir, only) {
   if (!existsSync(join(root, 'dist', 'index.html'))) {
     throw new Error('dist/ is missing: run `npm run build` first.')
   }
@@ -197,8 +230,9 @@ async function shoot(outDir) {
             colorScheme: theme,
             reducedMotion: 'reduce',
           })
+          let account = ACCOUNTS.full
           await context.route('**/api/**', (route) => {
-            const { status = 200, body } = answer(route.request().method(), new URL(route.request().url()).pathname)
+            const { status = 200, body } = answer(route.request().method(), new URL(route.request().url()).pathname, account)
             return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
           })
           if (!guest) {
@@ -213,6 +247,8 @@ async function shoot(outDir) {
           const page = await context.newPage()
           await page.clock.setFixedTime(NOW)
           for (const screen of SCREENS.filter((s) => !!s.guest === guest)) {
+            if (only && !only.some((o) => screen.name.includes(o))) continue
+            account = ACCOUNTS[screen.data ?? 'full']
             const file = `${screen.name}-${vp.width}-${theme}.png`
             writeFileSync(join(outDir, file), await agreed(() => render(page, base, screen)))
             console.log(file)
@@ -288,5 +324,6 @@ if (args[0] === '--compare') {
   if (args.length !== 3) throw new Error('Usage: screenshots.mjs --compare <dirA> <dirB>')
   await compare(resolve(args[1]), resolve(args[2]))
 } else {
-  await shoot(resolve(args[0] ?? join(root, 'screenshots')))
+  // Further arguments pick screens by name: `npm run screenshots -- out today journal`.
+  await shoot(resolve(args[0] ?? join(root, 'screenshots')), args.length > 1 ? args.slice(1) : null)
 }

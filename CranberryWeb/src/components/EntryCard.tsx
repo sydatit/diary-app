@@ -3,16 +3,16 @@ import { Moon } from 'lucide-react'
 import type { Journal } from '../types'
 import { parseDate } from '../lib/date'
 import { useI18n } from '../i18n'
-import { firstLine, levelColor, moodOf, stressLabel } from '../lib/stats'
+import { excerpt, levelColor, moodOf, stressLabel, urgeLabel } from '../lib/stats'
 import { bedtimeColor, bedtimeLabel, isBedtime } from '../lib/sleep'
-import { UrgeDots } from './UrgeSlider'
 
+/** One entry in a list: the day, two lines of what was written, and small tags for the check-in. */
 export function EntryCard({ entry, bedtime }: { entry: Journal; bedtime?: string | null }) {
   const { t, fmt } = useI18n()
   const d = parseDate(entry.date)
   const mood = moodOf(entry.mood)
   const stress = entry.stressLevel
-  const text = firstLine(entry)
+  const text = excerpt(entry)
   return (
     <Link to={`/journal/${entry.journalId}`} className="entry">
       <div className="entry-date">
@@ -20,34 +20,31 @@ export function EntryCard({ entry, bedtime }: { entry: Journal; bedtime?: string
         <span className="entry-wd">{d ? fmt.weekday(d) : ''}</span>
       </div>
       <div className="entry-body">
-        <div className="entry-meta">
-          <span className="entry-mood" title={t(mood.label)}>
-            {mood.emoji}
+        <p className={`entry-notes${text ? '' : ' none'}`}>{text || t('entry.noText')}</p>
+        <div className="entry-tags">
+          <span className="tag">
+            <span className="tag-emoji" aria-hidden>
+              {mood.emoji}
+            </span>
+            {t(mood.label)}
           </span>
-          <UrgeDots value={entry.urgeLevel} />
+          <span className="tag" title={`${t('entry.urgeFull', { n: entry.urgeLevel })} · ${t(urgeLabel(entry.urgeLevel))}`}>
+            <i className="tag-dot" style={{ background: levelColor(entry.urgeLevel) }} />
+            {t('entry.urge', { n: entry.urgeLevel })}
+          </span>
           {stress != null && (
-            <span
-              className="entry-stress"
-              title={`${t('entry.stress', { n: stress })} · ${t(stressLabel(stress))}`}
-              style={{ color: levelColor(stress), background: `color-mix(in srgb, ${levelColor(stress)} 12%, transparent)` }}
-            >
-              {t('entry.stress', { n: stress })}
+            <span className="tag" title={`${t('entry.stress', { n: stress })} · ${t(stressLabel(stress))}`}>
+              <i className="tag-dot" style={{ background: levelColor(stress) }} />
+              {t('entry.stressShort', { n: stress })}
             </span>
           )}
           {isBedtime(bedtime) && (
-            <span
-              className="entry-stress"
-              title={`${t('entry.bedtime', { time: bedtime })} · ${t(bedtimeLabel(bedtime))}`}
-              style={{
-                color: bedtimeColor(bedtime),
-                background: `color-mix(in srgb, ${bedtimeColor(bedtime)} 12%, transparent)`,
-              }}
-            >
-              <Moon size={12} aria-hidden /> {bedtime}
+            <span className="tag" title={`${t('entry.bedtime', { time: bedtime })} · ${t(bedtimeLabel(bedtime))}`}>
+              <Moon size={12} aria-hidden style={{ color: bedtimeColor(bedtime) }} />
+              {t('entry.sleep', { time: bedtime })}
             </span>
           )}
         </div>
-        <p className={`entry-notes ${text ? '' : 'muted'}`}>{text || t('entry.noText')}</p>
       </div>
     </Link>
   )

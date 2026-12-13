@@ -28,6 +28,11 @@
   --rose: #ad3a55;
   --good-soft: #e6f0e8;
 
+  /* Charts. The stress line is drawn in ink, so it stands apart from the level colours of the bars under it. */
+  --chart-line: #4a413a;
+  --chart-grid: #e6dece;
+  --chart-axis: #d6cbb8;
+
   --danger: #b3372a;
   --danger-soft: #fbe9e7;
   --danger-text: #ffffff;
@@ -91,6 +96,10 @@
   --coral: #e58d76;
   --rose: #e68499;
   --good-soft: #1a2a22;
+
+  --chart-line: #d9d3c6;
+  --chart-grid: #262c38;
+  --chart-axis: #363e4d;
 
   --danger: #ee7b6c;
   --danger-soft: #3a211e;
