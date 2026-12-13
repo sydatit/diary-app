@@ -1,0 +1,31 @@
+/* ---------- Highlights ---------- */
+.highlights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+.highlight {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px 20px;
+}
+.highlight-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.highlight .eyebrow {
+  margin-bottom: 4px;
+}
+.highlight-text {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-line;
+}

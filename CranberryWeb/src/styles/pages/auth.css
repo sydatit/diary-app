@@ -1,0 +1,75 @@
+/* ---------- Auth ---------- */
+.auth {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+}
+.auth-aside {
+  position: relative;
+  background:
+    radial-gradient(circle at 20% 15%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 55%),
+    radial-gradient(circle at 85% 90%, color-mix(in srgb, var(--leaf) 16%, transparent), transparent 50%),
+    var(--bg-soft);
+  display: flex;
+  align-items: flex-end;
+  padding: 56px;
+  border-right: 1px solid var(--border);
+}
+.auth-aside-inner {
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.auth-aside blockquote {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 30px;
+  line-height: 1.35;
+}
+.auth-aside p {
+  color: var(--text-2);
+}
+.auth-main {
+  display: grid;
+  place-items: center;
+  padding: 40px 16px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.auth-card form {
+  margin-top: 22px;
+}
+.auth-logo {
+  display: none;
+  margin-bottom: 10px;
+}
+.auth-footer {
+  margin-top: 22px;
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+.progress-dots {
+  display: flex;
+  gap: 6px;
+  margin-top: 14px;
+}
+.progress-dots i {
+  height: 4px;
+  flex: 1;
+  border-radius: 4px;
+  background: var(--border);
+  transition: background 0.3s;
+}
+.progress-dots i.on {
+  background: var(--accent);
+}
+.progress-dots + form {
+  margin-top: 18px;
+}

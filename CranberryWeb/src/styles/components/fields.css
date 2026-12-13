@@ -1,0 +1,146 @@
+/* ---------- Form fields ---------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.field > label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.input-wrap {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.input-wrap input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  padding: 0 14px;
+}
+.input-affix {
+  padding-left: 14px;
+  color: var(--muted);
+}
+.input-affix + input {
+  padding-left: 6px;
+}
+.input-icon-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 0 12px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.field-hint {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.input,
+textarea {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  outline: 0;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input {
+  height: 44px;
+  margin-top: 14px;
+}
+input {
+  min-width: 0;
+  max-width: 100%;
+}
+/* iOS Safari gives date inputs a fixed intrinsic width that won't shrink. */
+input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+}
+textarea {
+  resize: vertical;
+  line-height: 1.65;
+  min-height: 140px;
+}
+.input:focus,
+textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+textarea::placeholder,
+input::placeholder {
+  color: var(--muted);
+}
+
+.rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+.rules span {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--muted);
+  font-size: 12px;
+  transition: all 0.15s;
+}
+.rules span.ok {
+  background: var(--good-soft);
+  color: var(--sage);
+}
+
+.alert {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 14px;
+}
+.alert svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.pill-good {
+  background: var(--good-soft);
+  color: var(--sage);
+}
+.pill-muted {
+  background: var(--bg-soft);
+  color: var(--text-2);
+}

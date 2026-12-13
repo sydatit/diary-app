@@ -1,0 +1,54 @@
+/* ---------- Level sliders (urge, stress) ---------- */
+.urge-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.urge-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.urge-value {
+  font-family: var(--font-serif);
+  font-size: 34px;
+  line-height: 1;
+  font-weight: 500;
+  transition: color 0.2s;
+}
+.urge-value small {
+  font-size: 15px;
+  color: var(--muted);
+  margin-left: 2px;
+}
+.urge-scale {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 6px;
+}
+.urge-step {
+  height: 28px;
+  border-radius: 7px;
+  border: 0;
+  background: var(--bg-soft);
+  transition: background 0.2s, transform 0.1s;
+}
+.urge-step:hover {
+  transform: translateY(-2px);
+}
+.urge-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.urge-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.urge-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
