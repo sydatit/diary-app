@@ -3,6 +3,9 @@ export interface UserProfile {
   userName: string
   email: string
   detoxStartDate: string | null
+  isAdmin?: boolean
+  /** The account still has the password it was created with: the API only allows changing it. */
+  mustChangePassword?: boolean
 }
 
 export interface DetoxSetup {

@@ -3,10 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Settings from './Settings'
 import { usersApi } from '../api/users'
-import { renderApp, signedIn } from '../test/render'
+import { fakeToken, renderApp, signedIn } from '../test/render'
 
 vi.mock('../api/users', () => ({
-  usersApi: { profile: vi.fn(), update: vi.fn(), remove: vi.fn(), signOutEverywhere: vi.fn() },
+  usersApi: { profile: vi.fn(), update: vi.fn(), remove: vi.fn(), signOutEverywhere: vi.fn(), changePassword: vi.fn() },
 }))
 const api = vi.mocked(usersApi)
 
@@ -34,6 +34,22 @@ describe('Settings', () => {
 
     await user.click(confirm)
     await waitFor(() => expect(api.remove).toHaveBeenCalledWith('u1'))
+  })
+
+  it('changes the password and stays signed in with the new session', async () => {
+    const user = userEvent.setup()
+    const fresh = fakeToken(7200)
+    api.changePassword.mockResolvedValue({ token: fresh, userId: 'u1' })
+    renderApp(<Settings />)
+
+    await user.type(await screen.findByLabelText('Current password'), 'Old-Passw0rd')
+    await user.type(screen.getByLabelText('New password'), 'New-Passw0rd')
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+
+    await waitFor(() => expect(api.changePassword).toHaveBeenCalledWith('Old-Passw0rd', 'New-Passw0rd'))
+    expect(await screen.findByText('Password changed')).toBeInTheDocument()
+    expect(localStorage.getItem('unplug.token')).toBe(fresh)
+    expect(screen.getByLabelText('Current password')).toHaveValue('')
   })
 
   it('sign out everywhere revokes on the server, then signs out here', async () => {

@@ -246,6 +246,19 @@ export const en = {
   'error.code.DuplicateDate': 'You already have an entry for this date.',
   'error.code.PendingVerification': 'This email is waiting for verification. Check your inbox for the code, or use the password you registered with.',
   'error.code.LockedOut': 'Too many failed sign-in attempts. Please wait a few minutes and try again.',
+
+  'password.title': 'Password',
+  'password.hint': 'Changing your password signs you out on every other device.',
+  'password.current': 'Current password',
+  'password.new': 'New password',
+  'password.submit': 'Change password',
+  'password.changed': 'Password changed',
+  'password.failed': 'Couldn\'t change the password.',
+  'password.forcedTitle': 'Choose your own password',
+  'password.forcedText': 'This account still has a temporary password. Change it before going on.',
+  'error.code.WrongPassword': 'The current password is not right.',
+  'error.code.SamePassword': 'The new password must be different from the current one.',
+  'error.code.PasswordChangeRequired': 'You need to change your password before going on.',
 }
 
 export type TKey = keyof typeof en

@@ -4,6 +4,7 @@ import { useTheme, type ThemePref } from '../lib/theme'
 import { useAuth } from '../auth/AuthContext'
 import { usersApi } from '../api/users'
 import { DetoxFields } from '../components/DetoxFields'
+import { ChangePasswordForm } from '../components/ChangePasswordForm'
 import { Button } from '../components/Button'
 import { Modal } from '../components/Modal'
 import { Alert } from '../components/Alert'
@@ -155,6 +156,14 @@ export default function Settings() {
           </Button>
         </div>
       </form>
+
+      <section className="card stack">
+        <div>
+          <h2>{t('password.title')}</h2>
+          <p className="muted small">{t('password.hint')}</p>
+        </div>
+        <ChangePasswordForm onDone={() => toast(t('password.changed'))} />
+      </section>
 
       <section className="card appearance">
         <div className="grow">
