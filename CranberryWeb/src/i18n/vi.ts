@@ -154,6 +154,7 @@ export const vi: Record<TKey, string> = {
   'editor.deleteFailed': 'Không xoá được.',
   'editor.confirmTitle': 'Xoá bài viết này?',
   'editor.confirmText': 'Không thể hoàn tác.',
+  'editor.tooLong': 'Mục "{field}" dài quá. Bạn rút gọn bớt rồi lưu lại nhé.',
   'editor.voiceAdded': 'Đã thêm nội dung từ ghi âm',
 
   // ---- Voice recorder ----

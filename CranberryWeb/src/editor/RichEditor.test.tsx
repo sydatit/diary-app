@@ -1,5 +1,5 @@
 import { createRef, useEffect, useRef, useState } from 'react'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import { afterEach, describe, expect, it } from 'vitest'
 import { RichEditor, type RichEditorHandle } from './RichEditor'
@@ -126,6 +126,28 @@ describe('toolbar', () => {
     expect(handle.current!.markdown()).toBe('chữ')
     await press('Redo')
     expect(handle.current!.markdown()).toBe('**chữ**')
+  })
+
+  it('shows the state of the text the cursor moved to, straight away', () => {
+    function Two() {
+      const [active, setActive] = useState<Editor | null>(null)
+      return (
+        <LanguageProvider>
+          <EditorToolbar editor={active} />
+          <RichEditor label="First" initial="**đậm**" initialFormat="md" onFocusChange={(e, focused) => focused && setActive(e)} />
+          <RichEditor label="Second" initial="thường" onFocusChange={(e, focused) => focused && setActive(e)} />
+        </LanguageProvider>
+      )
+    }
+    render(<Two />)
+    expect(tool('Bold')).toBeDisabled()
+
+    fireEvent.focus(screen.getByRole('textbox', { name: 'First' }))
+    expect(tool('Bold')).toBeEnabled()
+    expect(tool('Bold')).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.focus(screen.getByRole('textbox', { name: 'Second' }))
+    expect(tool('Bold')).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('has nothing to act on before an editor is in use', () => {

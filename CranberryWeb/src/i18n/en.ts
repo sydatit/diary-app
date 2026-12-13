@@ -152,6 +152,7 @@ export const en = {
   'editor.deleteFailed': 'Could not delete.',
   'editor.confirmTitle': 'Delete this reflection?',
   'editor.confirmText': "This can't be undone.",
+  'editor.tooLong': '"{field}" is too long. Please shorten it and save again.',
   'editor.voiceAdded': 'Added text from your recording',
 
   // ---- Voice recorder ----

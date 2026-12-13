@@ -47,8 +47,11 @@
   color: var(--text-2);
   cursor: pointer;
 }
-.rich-toolbar button:hover:not(:disabled) {
-  background: var(--bg-soft);
+/* Not on touch screens, where "hover" sticks to the last button tapped. */
+@media (hover: hover) {
+  .rich-toolbar button:hover:not(:disabled):not([aria-pressed='true']) {
+    background: var(--bg-soft);
+  }
 }
 .rich-toolbar button[aria-pressed='true'] {
   background: var(--accent-soft);
@@ -145,6 +148,7 @@
   text-decoration: line-through;
 }
 .rich-text .tiptap blockquote {
+  margin: 0;
   padding-left: 14px;
   border-left: 3px solid var(--border-strong);
   color: var(--text-2);

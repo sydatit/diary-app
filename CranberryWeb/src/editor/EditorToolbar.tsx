@@ -29,6 +29,15 @@ const TOOLS: Tool[] = [
   { key: 'redo', title: 'rich.redo', icon: <Redo2 size={SIZE} />, enabled: (e) => e.can().redo(), run: (e) => e.chain().focus().redo().run() },
 ]
 
+// A number per editor, to tell them apart.
+const ids = new WeakMap<Editor, number>()
+let nextId = 1
+function idOf(editor: Editor | null): number {
+  if (!editor) return 0
+  if (!ids.has(editor)) ids.set(editor, nextId++)
+  return ids.get(editor)!
+}
+
 /**
  * One formatting bar for whichever editor the cursor is in (`editor`; null before any was used).
  *
@@ -38,11 +47,6 @@ const TOOLS: Tool[] = [
  */
 export function EditorToolbar({ editor, focused = false }: { editor: Editor | null; focused?: boolean }) {
   const { t } = useI18n()
-  const state = useEditorState({
-    editor,
-    selector: ({ editor }) =>
-      editor && editor.isEditable ? TOOLS.map((tool) => ({ on: !!tool.active?.(editor), can: tool.enabled ? tool.enabled(editor) : true })) : null,
-  })
   const keyboardTop = useKeyboardDock(focused)
   const docked = keyboardTop !== null
 
@@ -54,22 +58,38 @@ export function EditorToolbar({ editor, focused = false }: { editor: Editor | nu
         aria-label={t('rich.toolbar')}
         style={docked ? { transform: `translateY(calc(${keyboardTop}px - 100%))` } : undefined}
       >
-        {TOOLS.map((tool, i) => (
-          <button
-            key={tool.key}
-            type="button"
-            title={t(tool.title)}
-            aria-label={t(tool.title)}
-            aria-pressed={tool.active ? !!state?.[i].on : undefined}
-            disabled={!editor || !state || !state[i].can}
-            // A tap on the bar must not take the cursor (and the phone keyboard) away from the text.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => editor && tool.run(editor)}
-          >
-            {tool.icon}
-          </button>
-        ))}
+        {/* Keyed by editor: moving the cursor to another text must show that text's state at once,
+            not the previous one's until the next keystroke. */}
+        <Buttons key={idOf(editor)} editor={editor} />
       </div>
     </div>
+  )
+}
+
+function Buttons({ editor }: { editor: Editor | null }) {
+  const { t } = useI18n()
+  const state = useEditorState({
+    editor,
+    selector: ({ editor }) =>
+      editor && editor.isEditable ? TOOLS.map((tool) => ({ on: !!tool.active?.(editor), can: tool.enabled ? tool.enabled(editor) : true })) : null,
+  })
+  return (
+    <>
+      {TOOLS.map((tool, i) => (
+        <button
+          key={tool.key}
+          type="button"
+          title={t(tool.title)}
+          aria-label={t(tool.title)}
+          aria-pressed={tool.active ? !!state?.[i].on : undefined}
+          disabled={!editor || !state || !state[i].can}
+          // A tap on the bar must not take the cursor (and the phone keyboard) away from the text.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => editor && tool.run(editor)}
+        >
+          {tool.icon}
+        </button>
+      ))}
+    </>
   )
 }
