@@ -78,17 +78,19 @@ function authHeaders(json: boolean): Record<string, string> {
   return headers
 }
 
-async function send(path: string, method: string, body: unknown, accept?: string): Promise<Response> {
+/** A request marked `keepalive` is finished by the browser even if the page is closed; its body may be 64 KB at most. */
+const KEEPALIVE_MAX_BYTES = 60_000
+
+async function send(path: string, method: string, body: unknown, accept?: string, keepalive = false): Promise<Response> {
   // FormData goes as-is: the browser sets multipart Content-Type with its boundary.
   const isForm = body instanceof FormData
   const headers = authHeaders(body !== undefined && !isForm)
   if (accept) headers.Accept = accept
+  const payload = isForm ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined
+  const init: RequestInit = { method, headers, body: payload }
+  if (keepalive && typeof payload === 'string' && new TextEncoder().encode(payload).length <= KEEPALIVE_MAX_BYTES) init.keepalive = true
   try {
-    return await fetch(`${BASE}${path}`, {
-      method,
-      headers,
-      body: isForm ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
-    })
+    return await fetch(`${BASE}${path}`, init)
   } catch {
     throw new ApiError(0, 'Cannot reach the server. Check your connection.', undefined, 'error.network')
   }
@@ -113,8 +115,8 @@ function toError(res: Response, body: unknown): ApiError {
   return new ApiError(res.status, text, body, key)
 }
 
-export async function api<T = void>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
-  const res = await send(path, options.method ?? 'GET', options.body)
+export async function api<T = void>(path: string, options: { method?: string; body?: unknown; keepalive?: boolean } = {}): Promise<T> {
+  const res = await send(path, options.method ?? 'GET', options.body, undefined, options.keepalive)
   const body = await readBody(res)
   if (!res.ok) throw toError(res, body)
   return body as T

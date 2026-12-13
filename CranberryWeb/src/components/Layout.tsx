@@ -5,6 +5,7 @@ import { Brand } from './Brand'
 import { ThemeToggle } from './ThemeToggle'
 import { useAuth } from '../auth/AuthContext'
 import { useI18n, type TKey } from '../i18n'
+import { resumeDrafts } from '../lib/autosave'
 
 const links: { to: string; label: TKey; icon: typeof Home; end: boolean }[] = [
   { to: '/', label: 'nav.today', icon: Home, end: true },
@@ -13,7 +14,7 @@ const links: { to: string; label: TKey; icon: typeof Home; end: boolean }[] = [
 ]
 
 export function Layout() {
-  const { profile, signOut } = useAuth()
+  const { profile, signOut, userId } = useAuth()
   const { t } = useI18n()
   const navigate = useNavigate()
   const initial = profile?.userName?.[0]?.toUpperCase() ?? '?'
@@ -26,6 +27,11 @@ export function Layout() {
     const timer = window.setTimeout(() => void import('../pages/EntryEditor').catch(() => {}), 2500)
     return () => window.clearTimeout(timer)
   }, [])
+
+  // What an earlier visit wrote and could not save (no network, app closed) goes to the server now.
+  useEffect(() => {
+    if (userId) resumeDrafts(userId)
+  }, [userId])
 
   // Moves the focus into the page without touching the address (a "#main" there would be read as a route).
   const skipToMain = (e: MouseEvent) => {

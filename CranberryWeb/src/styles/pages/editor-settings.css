@@ -139,3 +139,38 @@
     flex: 1;
   }
 }
+
+/* ---------- Autosave ---------- */
+.save-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.eyebrow > .save-status::before {
+  content: '·';
+  margin: 0 4px 0 2px;
+}
+.save-status.is-offline,
+.save-status.is-clash,
+.save-status.is-error {
+  color: var(--amber);
+}
+.save-status.is-saved > svg {
+  color: var(--sage);
+}
+.editor-actions {
+  align-items: center;
+  justify-content: space-between;
+}
+.autosave-note {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .eyebrow > .save-status.is-offline {
+    white-space: normal;
+  }
+}

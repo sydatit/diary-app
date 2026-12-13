@@ -61,6 +61,20 @@
   opacity: 0.35;
   cursor: default;
 }
+/* The save indicator: pinned to the right end, over the buttons when they scroll. */
+.rich-toolbar-end {
+  position: sticky;
+  right: 0;
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  padding: 0 8px 0 10px;
+  background: linear-gradient(to right, transparent, var(--surface) 8px);
+}
+.rich-toolbar-end:empty {
+  display: none;
+}
 .rich-toolbar button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
