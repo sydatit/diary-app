@@ -248,4 +248,17 @@ export const vi: Record<TKey, string> = {
   'error.code.DuplicateDate': 'Bạn đã có bài viết cho ngày này.',
   'error.code.PendingVerification': 'Email này đang chờ xác nhận. Hãy kiểm tra hộp thư để lấy mã, hoặc dùng mật khẩu bạn đã đăng ký.',
   'error.code.LockedOut': 'Đăng nhập sai quá nhiều lần. Vui lòng đợi vài phút rồi thử lại.',
+
+  'password.title': 'Mật khẩu',
+  'password.hint': 'Đổi mật khẩu sẽ đăng xuất mọi thiết bị khác.',
+  'password.current': 'Mật khẩu hiện tại',
+  'password.new': 'Mật khẩu mới',
+  'password.submit': 'Đổi mật khẩu',
+  'password.changed': 'Đã đổi mật khẩu',
+  'password.failed': 'Không đổi được mật khẩu.',
+  'password.forcedTitle': 'Đặt mật khẩu của riêng bạn',
+  'password.forcedText': 'Tài khoản này đang dùng mật khẩu tạm. Hãy đổi mật khẩu trước khi tiếp tục.',
+  'error.code.WrongPassword': 'Mật khẩu hiện tại không đúng.',
+  'error.code.SamePassword': 'Mật khẩu mới phải khác mật khẩu hiện tại.',
+  'error.code.PasswordChangeRequired': 'Bạn cần đổi mật khẩu trước khi tiếp tục.',
 }

@@ -87,6 +87,9 @@ const CODES = new Set([
   'DuplicateDate',
   'PendingVerification',
   'LockedOut',
+  'WrongPassword',
+  'SamePassword',
+  'PasswordChangeRequired',
 ])
 
 /**
