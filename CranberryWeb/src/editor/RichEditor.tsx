@@ -2,6 +2,8 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useRef, type ReactNo
 import { EditorContent, useEditor } from '@tiptap/react'
 import type { Editor, JSONContent } from '@tiptap/core'
 import { editorExtensions, toMarkdown } from './extensions'
+import { SlashMenu } from './SlashMenu'
+import { SelectionBar } from './SelectionBar'
 import { plainToDoc } from '../lib/entryText'
 import type { TextFormat } from '../types'
 import './RichEditor.css'
@@ -34,7 +36,7 @@ const isEmptyParagraph = (node: JSONContent | undefined) => node?.type === 'para
 
 /**
  * One section of the writing sheet, a heading and its rich text: paragraphs, headings, bold, italic, strike, bullet / numbered / task lists and
- * quotes, stored as Markdown. An entry stored as plain text is opened line by line, never as Markdown.
+ * quotes, stored as Markdown. Typing "/" offers the blocks, and selected text gets a small bar of its own (desktop). An entry stored as plain text is opened line by line, never as Markdown.
  *
  * The editor owns its text (it is not a controlled input); read it through the ref when saving.
  * Content only ever becomes editor nodes from a fixed list, so markup in stored text cannot run.
@@ -53,6 +55,9 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
     extensions: editorExtensions(placeholder),
     ...(initialFormat === 'md' ? { content: initial ?? '', contentType: 'markdown' as const } : { content: plainToDoc(initial) }),
     editable: !readOnly,
+    // The library would add its base rules in a <style> tag, which the Content-Security-Policy refuses.
+    // They are in RichEditor.css instead.
+    injectCSS: false,
     editorProps: {
       attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': labelId, class: 'rich-input' },
       // Keep the line being typed clear of the sticky bars above and the toolbar docked on the keyboard.
@@ -104,6 +109,8 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
       </div>
       <div className="rich-wrap" aria-busy={readOnly || undefined}>
         <EditorContent editor={editor} className="rich-text" />
+        <SlashMenu editor={editor} />
+        <SelectionBar editor={editor} />
       </div>
     </div>
   )

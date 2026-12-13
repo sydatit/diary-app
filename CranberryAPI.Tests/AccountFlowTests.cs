@@ -39,6 +39,20 @@ public class AccountFlowTests : IClassFixture<ApiFactory>
   }
 
   [Fact]
+  public async Task The_verification_email_is_in_Vietnamese_like_the_password_reset_one()
+  {
+    string email = ApiClient.NewEmail();
+    (await _http.RegisterAsync(email)).ShouldBe(HttpStatusCode.OK);
+
+    SentEmail mail = _factory.Email.Sent.Last(m => m.To == email);
+    Assert.Equal("Mã xác minh email Unplug", mail.Subject);
+    Assert.Contains("Chào ", mail.Body);
+    Assert.Contains("Mã hết hạn sau 15 phút", mail.Body);
+    Assert.DoesNotContain("verification code", mail.Body);
+    Assert.Matches(@"^\d{6}$", _factory.Email.LatestCode(email));
+  }
+
+  [Fact]
   public async Task Sign_in_after_verifying_returns_a_working_token()
   {
     Session s = await _factory.NewUserAsync(_http);

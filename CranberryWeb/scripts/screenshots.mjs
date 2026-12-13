@@ -8,6 +8,7 @@
 //   npm run screenshots -- out/after
 //   npm run screenshots -- --compare out/before out/after
 //   npm run screenshots -- --audit             # no pictures: checks every screen, see "Audit" below
+//   npm run screenshots -- --csp http://127.0.0.1:8088   # no pictures: see "Content-Security-Policy" below
 //
 // It serves `dist/` itself and answers every /api call from the fixtures below, with the clock
 // fixed, so it needs no backend and two runs of the same build give the same pictures.
@@ -278,13 +279,14 @@ async function agreed(take) {
  * Open every screen, at every width and theme, and hand each to `visit(page, load, screen, vp, theme)`.
  * `load()` loads the screen from scratch and gives its picture.
  */
-async function eachScreen(only, visit) {
-  if (!existsSync(join(root, 'dist', 'index.html'))) {
+async function eachScreen(only, visit, served) {
+  if (!served && !existsSync(join(root, 'dist', 'index.html'))) {
     throw new Error('dist/ is missing: run `npm run build` first.')
   }
-  const server = await preview({ root, logLevel: 'silent', preview: { port: PORT, strictPort: true, host: '127.0.0.1' } })
+  // `served`: the app is already being served there (the real nginx image); otherwise serve dist/ here.
+  const server = served ? null : await preview({ root, logLevel: 'silent', preview: { port: PORT, strictPort: true, host: '127.0.0.1' } })
   const browser = await launch()
-  const base = `http://127.0.0.1:${PORT}`
+  const base = served ?? `http://127.0.0.1:${PORT}`
   try {
     for (const vp of VIEWPORTS) {
       for (const theme of THEMES) {
@@ -326,7 +328,7 @@ async function eachScreen(only, visit) {
     }
   } finally {
     await browser.close()
-    await new Promise((done) => server.httpServer.close(done))
+    if (server) await new Promise((done) => server.httpServer.close(done))
   }
 }
 
@@ -565,10 +567,73 @@ async function compare(dirA, dirB) {
   process.exitCode = changed ? 1 : 0
 }
 
+// ---------- Content-Security-Policy ----------
+//
+// The policy is set by nginx (nginx.conf), so this runs against the real image, not against dist/:
+//
+//   docker build -t unplug-web-csp . && docker run --rm -p 127.0.0.1:8088:80 --add-host api:127.0.0.1 unplug-web-csp
+//   npm run screenshots -- --csp http://127.0.0.1:8088
+//
+// (`--add-host` only lets nginx start without the API container; every /api call is answered here.)
+// It opens every screen at every width and theme and fails on: a page served without the policy, anything
+// the browser refused because of it, or any other error in the console (bar the fixtures' own 400s). On the writing screens it also
+// types into the editor and opens the "/" menu, since the editor is where styles used to be injected.
+
+async function csp(base, only) {
+  const watched = new WeakSet()
+  const problems = []
+  let where = ''
+  let screens = 0
+  await eachScreen(
+    only,
+    async (page, load, screen, vp, theme) => {
+      if (!watched.has(page)) {
+        watched.add(page)
+        page.on('console', (m) => {
+          // The fixtures answer some /api calls with 400 or 404 on purpose; Chrome logs each as an error.
+          const fixture = m.text().startsWith('Failed to load resource') && new URL(m.location().url || base).pathname.startsWith('/api/')
+          if (m.type() === 'error' && !fixture) problems.push(`${where}: ${m.text()}`)
+        })
+        page.on('pageerror', (e) => problems.push(`${where}: ${e.message}`))
+        page.on('response', (r) => {
+          if (r.request().resourceType() !== 'document') return
+          if (!r.headers()['content-security-policy']) problems.push(`${where}: ${r.url()} came without a Content-Security-Policy header`)
+        })
+        await page.addInitScript(() => {
+          document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP ${e.violatedDirective} blocked ${e.blockedURI || 'inline'} (${e.sourceFile || 'page'}:${e.lineNumber})`))
+        })
+      }
+      where = `${screen.name}-${vp.width}-${theme}`
+      screens++
+      const before = problems.length
+      await load()
+      if (screen.name.includes('editor')) {
+        const text = page.locator('.tiptap').first()
+        await text.click()
+        await page.keyboard.type('Thử ')
+        await page.keyboard.type('/')
+        await page.waitForSelector('.slash-menu')
+        await page.keyboard.press('Enter')
+        await page.keyboard.type('một dòng')
+      }
+      await page.waitForTimeout(100)
+      console.log(`${problems.length > before ? 'FOUND' : 'ok   '}  ${where}`)
+    },
+    base,
+  )
+  console.log('')
+  for (const p of problems) console.log(p)
+  console.log(problems.length ? `\n${problems.length} problems on ${screens} screens.` : `\nNo Content-Security-Policy problem and no console error on ${screens} screens.`)
+  if (problems.length) process.exitCode = 1
+}
+
 const args = process.argv.slice(2)
 if (args[0] === '--compare') {
   if (args.length !== 3) throw new Error('Usage: screenshots.mjs --compare <dirA> <dirB>')
   await compare(resolve(args[1]), resolve(args[2]))
+} else if (args[0] === '--csp') {
+  if (!args[1]) throw new Error('Usage: screenshots.mjs --csp <url of the running nginx image> [screens…]')
+  await csp(args[1].replace(/\/$/, ''), args.length > 2 ? args.slice(2) : null)
 } else if (args[0] === '--audit') {
   // Further arguments pick screens by name, as below.
   await audit(args.length > 1 ? args.slice(1) : null)

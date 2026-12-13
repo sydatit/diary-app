@@ -10,16 +10,9 @@
     <meta name="apple-mobile-web-app-title" content="Unplug" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f7f3ec" />
-    <script>
-      // Apply the saved theme before first paint (no white flash at night).
-      ;(function () {
-        var pref = 'system'
-        try { pref = localStorage.getItem('unplug.theme') || 'system' } catch (e) {}
-        var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-        document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#12151c' : '#f7f3ec')
-      })()
-    </script>
+    <!-- Applies the saved theme before first paint. A file, not inline: the Content-Security-Policy
+         (nginx.conf) allows no inline script. -->
+    <script src="/theme-init.js"></script>
     <title>Unplug — a calmer relationship with your phone</title>
   </head>
   <body>
