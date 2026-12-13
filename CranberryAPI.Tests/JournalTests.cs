@@ -34,7 +34,7 @@ public class JournalTests : IClassFixture<ApiFactory>
     Assert.Equal("2026-11-01", got.GetProperty("date").GetString());
     Assert.Equal("A calm day", got.GetProperty("dayReflection").GetString());
 
-    (await _http.SendAuthed(HttpMethod.Put, url, s.Token, ApiClient.Journal("2026-11-01", mood: 5))).ShouldBe(HttpStatusCode.NoContent);
+    (await _http.SendAuthed(HttpMethod.Put, url, s.Token, ApiClient.Journal("2026-11-01", mood: 5))).ShouldBe(HttpStatusCode.OK);
     got = (await (await _http.SendAuthed(HttpMethod.Get, url, s.Token)).JsonAsync()).GetProperty("data");
     Assert.Equal(5, got.GetProperty("mood").GetInt32());
 

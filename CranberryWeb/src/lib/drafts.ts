@@ -30,6 +30,12 @@ export interface Draft {
    * of them instead of `base`, and that is still this device's own writing, not another device's.
    */
   sent?: string[]
+  /**
+   * The entry's version on the server when this writing started from it (or after this device's last save).
+   * Sent along with the draft: the server refuses it if the entry has been saved from elsewhere since.
+   * Missing on drafts written before versions existed; those are checked by fingerprint, as before.
+   */
+  version?: number
 }
 
 type Content = Pick<Journal, 'date' | 'mood' | 'urgeLevel' | 'stressLevel' | 'pickups' | 'dayReflection' | 'gratitude' | 'win' | 'improvement' | 'textFormat'>

@@ -35,6 +35,13 @@ public class JournalInputDto : IValidatableObject
   /// </summary>
   public string TextFormat { get; set; }
 
+  /// <summary>
+  /// Updates only: the entry's Version as this device last saw it. If the entry has another one by now, the
+  /// update is refused with 409 "VersionConflict". Left out by older web apps: those save as before.
+  /// </summary>
+  [Range(0, int.MaxValue)]
+  public int? Version { get; set; }
+
   // Not [RegularExpression]: that attribute lets an empty string through.
   public IEnumerable<ValidationResult> Validate(ValidationContext context)
   {

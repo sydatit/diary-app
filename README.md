@@ -827,6 +827,8 @@ Sign-up requires **email verification**: the API emails a 6-digit code (Gmail SM
 
 New/changed endpoints: `POST /api/users/register` (sends code) · `POST /api/users/verify-email` `{email, code}` → `{token, userId}` · `POST /api/users/resend-code` `{email}` · `POST /api/users/signin` returns 403 `EmailNotConfirmed` for unverified accounts. One journal entry per user per day (409 on duplicates). The unauthenticated `/api/journals` controller was removed.
 
+**Two devices on one entry** — every journal entry has a `version` (0 when created, +1 on each save; returned by every read). `PUT /api/users/{id}/journals/{journalId}` may carry `"version"`, the one the device last saw: if the entry has another by now, nothing is written and the answer is `409` with `code: "VersionConflict"` and the entry as it is now in `data`. A successful `PUT` returns `200` with the saved entry (it used to be `204`). A request without `version` (web apps from before this) saves as before. The web app's autosave sends the version; on that 409 it stops saving the entry and asks which version to keep.
+
 A React + Vite + TypeScript frontend lives in `CranberryWeb/`.
 
 **Docker (recommended)** — `docker compose up -d --build` starts the three services:

@@ -507,33 +507,59 @@ public class UsersController : ControllerBase
   }
 
   // PUT: api/users/{id}/journals/{journalId}
+  // The body may carry "version": the entry's version as this device last saw it. If the entry has been
+  // saved from somewhere else since, nothing is written and the answer is 409 "VersionConflict" with the
+  // entry as it is now. Every save that goes through raises the version by one and returns the entry.
+  // Without "version" (web apps from before it existed) the save goes through as it always did.
   [HttpPut("{id}/journals/{journalId}")]
   [Authorize]
   public async Task<ActionResult> UpdateJournal(string id, int journalId, [FromBody] JournalInputDto input)
   {
     if (CurrentUserId != id) return Forbid();
 
-    Journal journal = await _db.Journals.FirstOrDefaultAsync(j => j.JournalId == journalId && j.UserId == id);
-    if (journal == null) return NotFound();
-
-    if (input.Date != journal.Date &&
-        await _db.Journals.AnyAsync(j => j.UserId == id && j.Date == input.Date && j.JournalId != journalId))
+    // Tried again only when another save slipped in between this one's read and its write, and only for
+    // a client that sent no version: one that did is told about the conflict instead.
+    for (int attempt = 0; ; attempt++)
     {
-      return DuplicateDate();
-    }
+      Journal journal = await _db.Journals.FirstOrDefaultAsync(j => j.JournalId == journalId && j.UserId == id);
+      if (journal == null) return NotFound();
 
-    Apply(journal, input);
+      if (input.Version.HasValue && input.Version.Value != journal.Version) return VersionConflict(journal);
 
-    try
-    {
-      await _db.SaveChangesAsync();
-    }
-    catch (DbUpdateException)
-    {
-      return DuplicateDate();
-    }
+      if (input.Date != journal.Date &&
+          await _db.Journals.AnyAsync(j => j.UserId == id && j.Date == input.Date && j.JournalId != journalId))
+      {
+        return DuplicateDate();
+      }
 
-    return NoContent();
+      Apply(journal, input);
+      journal.Version++;
+
+      try
+      {
+        // Version is a concurrency token: the UPDATE only matches the row if it still has the version read above.
+        await _db.SaveChangesAsync();
+      }
+      catch (DbUpdateConcurrencyException)
+      {
+        _db.Entry(journal).State = EntityState.Detached;
+        if (!input.Version.HasValue && attempt < 2) continue;
+
+        Journal current = await _db.Journals.AsNoTracking().FirstOrDefaultAsync(j => j.JournalId == journalId && j.UserId == id);
+        return current == null ? NotFound() : VersionConflict(current);
+      }
+      catch (DbUpdateException)
+      {
+        return DuplicateDate();
+      }
+
+      return Ok(new Response<Journal>
+      {
+        Status = "Success",
+        Message = "Journal updated successfully.",
+        Data = journal
+      });
+    }
   }
 
   // DELETE: api/users/{id}/journals/{journalId}
@@ -635,6 +661,15 @@ public class UsersController : ControllerBase
 
   private ObjectResult DuplicateDate() =>
     Conflict(new { status = "Error", code = "DuplicateDate", message = "You already have an entry for this date." });
+
+  private ObjectResult VersionConflict(Journal current) =>
+    Conflict(new
+    {
+      status = "Error",
+      code = "VersionConflict",
+      message = "This entry was changed on another device.",
+      data = current
+    });
 
   private static void Apply(Journal journal, JournalInputDto input)
   {

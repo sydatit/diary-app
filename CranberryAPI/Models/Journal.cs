@@ -37,6 +37,13 @@ public class Journal
   [MaxLength(10)]
   public string TextFormat { get; set; } = TextFormats.Plain;
 
+  /// <summary>
+  /// Goes up by one each time the entry is saved. A device sends back the number it last saw: if the entry
+  /// has moved on since (saved from another device), the save is refused instead of written over it.
+  /// </summary>
+  [ConcurrencyCheck]
+  public int Version { get; set; }
+
   public string UserId { get; set; }
   [JsonIgnore]
   public ApplicationUser User { get; set; }
