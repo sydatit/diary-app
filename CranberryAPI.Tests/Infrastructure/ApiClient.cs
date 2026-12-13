@@ -33,6 +33,7 @@ public static class ApiClient
   {
     string email = NewEmail();
     (await http.RegisterAsync(email)).EnsureSuccessStatusCode();
+    await factory.MailIdleAsync();
     HttpResponseMessage res = await http.VerifyAsync(email, factory.Email.LatestCode(email));
     res.EnsureSuccessStatusCode();
     JsonElement body = await res.JsonAsync();

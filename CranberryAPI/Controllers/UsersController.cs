@@ -22,6 +22,8 @@ public class UsersController : ControllerBase
   private readonly UserManager<ApplicationUser> _userManager;
   private readonly IVerificationService _verification;
   private readonly IPasswordResetService _passwordReset;
+  private readonly IBackgroundMail _mail;
+  private readonly EnumerationGuard _guard;
   private readonly IConfiguration _configuration;
   private readonly ILogger<UsersController> _logger;
 
@@ -30,6 +32,8 @@ public class UsersController : ControllerBase
     UserManager<ApplicationUser> userManager,
     IVerificationService verification,
     IPasswordResetService passwordReset,
+    IBackgroundMail mail,
+    EnumerationGuard guard,
     IConfiguration configuration,
     ILogger<UsersController> logger)
   {
@@ -37,6 +41,8 @@ public class UsersController : ControllerBase
     _userManager = userManager;
     _verification = verification;
     _passwordReset = passwordReset;
+    _mail = mail;
+    _guard = guard;
     _configuration = configuration;
     _logger = logger;
   }
@@ -51,19 +57,30 @@ public class UsersController : ControllerBase
 
   // POST: api/users/register
   // Creates an inactive account and emails a 6-digit verification code.
-  // Re-registering an email that was never verified updates that pending account and sends a new code.
+  //
+  // The answer never says whether the email already has an account: every address gets the same "check
+  // your email", after the same checks of the password and the user name and about the same work. For an
+  // address that has an account, nothing is created or changed, and its owner gets a notice instead ("someone
+  // tried to register with this email; if it was you, sign in or use Forgot password"). All these emails
+  // are sent after the answer (IBackgroundMail), so the answer does not take longer when one is sent.
+  //
+  // One exception, which a stranger cannot reach: re-registering an email that was never verified, with the
+  // password it was registered with, updates that pending account and sends a new code.
   [HttpPost("register")]
   public async Task<IActionResult> Register([FromBody] RegisterDto dto)
   {
     string email = dto.Email.Trim();
+    string userName = dto.UserName.Trim();
+
+    List<IdentityError> errors = await PasswordErrorsAsync(null, dto.Password);
+    if (errors.Count > 0) return BadRequest(errors);
+
     ApplicationUser user = await _userManager.FindByEmailAsync(email);
 
-    if (user != null && user.EmailConfirmed)
-    {
-      return BadRequest(new { status = "Error", message = "Email is already registered." });
-    }
-
-    if (user != null)
+    // Pending account. Never change its password here: the code goes to the owner's inbox, so whoever
+    // re-registered with a new password would get the account once the owner verifies.
+    // Only the person who knows the original password may update the details and get a new code.
+    if (user != null && !user.EmailConfirmed && await _userManager.CheckPasswordAsync(user, dto.Password))
     {
       int wait = _verification.CooldownRemaining(user);
       if (wait > 0)
@@ -71,31 +88,27 @@ public class UsersController : ControllerBase
         return StatusCode(429, new { status = "Error", message = $"Please wait {wait}s before requesting a new code.", retryAfter = wait });
       }
 
-      // Pending account. Never change its password here: the code goes to the owner's inbox, so whoever
-      // re-registered with a new password would get the account once the owner verifies.
-      // Only the person who knows the original password may update the details and get a new code.
-      if (!await _userManager.CheckPasswordAsync(user, dto.Password))
-      {
-        return BadRequest(new
-        {
-          status = "Error",
-          code = "PendingVerification",
-          message = "This email is waiting for verification. Check your inbox, or register again with the password you used before."
-        });
-      }
-
-      IdentityResult nameResult = await _userManager.SetUserNameAsync(user, dto.UserName.Trim());
+      IdentityResult nameResult = await _userManager.SetUserNameAsync(user, userName);
       if (!nameResult.Succeeded) return BadRequest(nameResult.Errors);
 
       ApplyHabits(user, dto.DetoxStartDate, dto.BaselinePickups, dto.DailyPickupGoal);
       await _userManager.UpdateAsync(user);
+
+      IActionResult sendError = await TrySendCode(user);
+      return sendError ?? CheckYourEmail(email);
     }
-    else
+
+    // The user name is judged as for a new account, whatever the email: a taken or malformed name is
+    // refused the same way for an address that has an account as for one that has none.
+    errors = await UserNameErrorsAsync(userName);
+    if (errors.Count > 0) return BadRequest(errors);
+
+    if (user == null)
     {
       user = new ApplicationUser
       {
         Email = email,
-        UserName = dto.UserName.Trim(),
+        UserName = userName,
         EmailConfirmed = false,
         CreatedAt = DateTime.UtcNow,
       };
@@ -103,23 +116,75 @@ public class UsersController : ControllerBase
 
       IdentityResult result = await _userManager.CreateAsync(user, dto.Password);
       if (!result.Succeeded) return BadRequest(result.Errors);
+
+      string newId = user.Id;
+      await _mail.QueueAsync("verification code", services => SendVerificationCodeAsync(services, newId));
+      return CheckYourEmail(email);
     }
 
-    IActionResult sendError = await TrySendCode(user);
-    if (sendError != null) return sendError;
+    // The email has an account (verified, or pending with another password). A new account would have had
+    // its password hashed; a pending one just had its password checked: spend the same on a verified one.
+    if (user.EmailConfirmed) _guard.SpendPasswordCheck(_userManager.PasswordHasher, dto.Password);
 
-    return Ok(new { status = "Success", message = $"We sent a verification code to {email}.", email });
+    if (_guard.TryNotice(user.Email))
+    {
+      string ownerId = user.Id;
+      await _mail.QueueAsync("registration notice", async services =>
+      {
+        ApplicationUser owner = await services.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(ownerId);
+        if (owner != null) await services.GetRequiredService<IAccountNoticeService>().SendRegistrationAttemptAsync(owner);
+      });
+    }
+    return CheckYourEmail(email);
+  }
+
+  private IActionResult CheckYourEmail(string email) =>
+    Ok(new { status = "Success", message = "Check your email for the verification code.", email });
+
+  private static async Task SendVerificationCodeAsync(IServiceProvider services, string userId)
+  {
+    ApplicationUser user = await services.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(userId);
+    if (user == null || user.EmailConfirmed) return;
+    var verification = services.GetRequiredService<IVerificationService>();
+    // Asked twice in a row: the code already sent stays the good one.
+    if (verification.CooldownRemaining(user) > 0) return;
+    await verification.IssueCodeAsync(user);
+  }
+
+  /// <summary>What the password rules say about this password (for `user`, or for nobody in particular).</summary>
+  private async Task<List<IdentityError>> PasswordErrorsAsync(ApplicationUser user, string password)
+  {
+    var errors = new List<IdentityError>();
+    foreach (IPasswordValidator<ApplicationUser> validator in _userManager.PasswordValidators)
+    {
+      IdentityResult check = await validator.ValidateAsync(_userManager, user ?? new ApplicationUser(), password);
+      if (!check.Succeeded) errors.AddRange(check.Errors);
+    }
+    return errors;
+  }
+
+  /// <summary>What creating an account with this user name would be refused for (bad characters, already taken).</summary>
+  private async Task<List<IdentityError>> UserNameErrorsAsync(string userName)
+  {
+    // An address nobody has, so that the only thing judged is the name.
+    var candidate = new ApplicationUser { UserName = userName, Email = $"{Guid.NewGuid():N}@candidate.invalid" };
+    var errors = new List<IdentityError>();
+    foreach (IUserValidator<ApplicationUser> validator in _userManager.UserValidators)
+    {
+      IdentityResult check = await validator.ValidateAsync(_userManager, candidate);
+      if (!check.Succeeded) errors.AddRange(check.Errors);
+    }
+    return errors;
   }
 
   // POST: api/users/verify-email
+  // A wrong code, an email with no account and an email that is already verified get the same answer:
+  // "already verified" would tell a stranger that the address has an account.
   [HttpPost("verify-email")]
   public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailDto dto)
   {
     ApplicationUser user = await _userManager.FindByEmailAsync(dto.Email.Trim());
-    if (user == null)
-    {
-      return BadRequest(new { status = "Error", code = "Invalid", message = "That code isn't right. Please check and try again." });
-    }
+    if (user == null) return InvalidCode();
 
     VerifyResult result = await _verification.VerifyAsync(user, dto.Code);
     switch (result)
@@ -128,78 +193,87 @@ public class UsersController : ControllerBase
         // The email is verified either way, but a locked account gets no token.
         if (user.DisabledAt != null) return AccountDisabled();
         return Ok(new { status = "Success", message = "Email verified.", token = await CreateTokenAsync(user), userId = user.Id });
-      case VerifyResult.AlreadyVerified:
-        // Never hand out a token here: the code was not checked.
-        return BadRequest(new { status = "Error", code = "AlreadyVerified", message = "This email is already verified. Please sign in." });
       case VerifyResult.Expired:
         return BadRequest(new { status = "Error", code = "Expired", message = "This code has expired. Request a new one." });
       case VerifyResult.TooManyAttempts:
         return BadRequest(new { status = "Error", code = "TooManyAttempts", message = "Too many incorrect attempts. Request a new code." });
       default:
-        return BadRequest(new { status = "Error", code = "Invalid", message = "That code isn't right. Please check and try again." });
+        // AlreadyVerified too. Never a token here: the code was not checked.
+        return InvalidCode();
     }
   }
 
+  private IActionResult InvalidCode() =>
+    BadRequest(new { status = "Error", code = "Invalid", message = "That code isn't right. Please check and try again." });
+
   // POST: api/users/resend-code
+  // The same answer whatever the email: no account, already verified, or a code sent a moment ago (then
+  // nothing is sent, and the code already in the inbox stays the good one).
   [HttpPost("resend-code")]
   public async Task<IActionResult> ResendCode([FromBody] ResendCodeDto dto)
   {
-    var ok = new { status = "Success", message = "If that email is waiting for verification, a new code is on its way." };
     ApplicationUser user = await _userManager.FindByEmailAsync(dto.Email.Trim());
-    if (user == null || user.EmailConfirmed) return Ok(ok);
-
-    int wait = _verification.CooldownRemaining(user);
-    if (wait > 0)
+    if (user != null && !user.EmailConfirmed && _verification.CooldownRemaining(user) == 0)
     {
-      return StatusCode(429, new { status = "Error", message = $"Please wait {wait}s before requesting a new code.", retryAfter = wait });
+      string userId = user.Id;
+      await _mail.QueueAsync("verification code", services => SendVerificationCodeAsync(services, userId));
     }
-
-    IActionResult sendError = await TrySendCode(user);
-    return sendError ?? Ok(ok);
+    return Ok(new { status = "Success", message = "If that email is waiting for verification, a new code is on its way." });
   }
 
   // POST: api/users/signin
+  // A wrong password and an email with no account are told apart by nothing: the same answer, the same
+  // work on the password, and the same lockout after too many tries (EnumerationGuard keeps the count for
+  // addresses that have no account to keep it on).
   [HttpPost("signin")]
   public async Task<IActionResult> SignIn(SignInDto userInfo)
   {
-    ApplicationUser user = await _userManager.FindByEmailAsync(userInfo.Email.Trim());
+    string email = userInfo.Email.Trim();
+    ApplicationUser user = await _userManager.FindByEmailAsync(email);
+
+    if (user == null)
+    {
+      int locked = _guard.LockedOutFor(email);
+      if (locked > 0) return LockedOut(locked);
+
+      _guard.SpendPasswordCheck(_userManager.PasswordHasher, userInfo.Password);
+      LockoutOptions lockout = _userManager.Options.Lockout;
+      locked = _guard.RecordFailure(email, lockout.MaxFailedAccessAttempts, lockout.DefaultLockoutTimeSpan);
+      return locked > 0 ? LockedOut(locked) : UnableToSignIn();
+    }
 
     // Too many wrong passwords: refuse for a while, even the right one (Identity lockout: 5 tries, 5 minutes).
-    if (user != null && await _userManager.IsLockedOutAsync(user))
+    if (await _userManager.IsLockedOutAsync(user))
     {
       return LockedOut(user);
     }
 
-    if (user != null && !await _userManager.CheckPasswordAsync(user, userInfo.Password))
+    if (!await _userManager.CheckPasswordAsync(user, userInfo.Password))
     {
       await _userManager.AccessFailedAsync(user);
-      if (await _userManager.IsLockedOutAsync(user)) return LockedOut(user);
-      user = null;
+      return await _userManager.IsLockedOutAsync(user) ? LockedOut(user) : UnableToSignIn();
     }
 
-    if (user != null)
+    await _userManager.ResetAccessFailedCountAsync(user);
+
+    // From here on the password was right, so what is said tells a stranger nothing about the account.
+    if (!user.EmailConfirmed)
     {
-      await _userManager.ResetAccessFailedCountAsync(user);
-
-      if (!user.EmailConfirmed)
+      return StatusCode(403, new
       {
-        return StatusCode(403, new
-        {
-          status = "Error",
-          code = "EmailNotConfirmed",
-          message = "Please verify your email before signing in.",
-          email = user.Email
-        });
-      }
-
-      // Said only to someone who gave the right password, so it tells a stranger nothing about the account.
-      if (user.DisabledAt != null) return AccountDisabled();
-
-      return Ok(new { status = "Success", message = $"{userInfo.Email} signed in.", token = await CreateTokenAsync(user), userId = user.Id });
+        status = "Error",
+        code = "EmailNotConfirmed",
+        message = "Please verify your email before signing in.",
+        email = user.Email
+      });
     }
 
-    return BadRequest(new { status = "Error", message = "Unable to sign in." });
+    if (user.DisabledAt != null) return AccountDisabled();
+
+    return Ok(new { status = "Success", message = $"{userInfo.Email} signed in.", token = await CreateTokenAsync(user), userId = user.Id });
   }
+
+  private IActionResult UnableToSignIn() => BadRequest(new { status = "Error", message = "Unable to sign in." });
 
   // POST: api/users/signout-all
   // Revokes every token issued to this user, on all devices (including this one).
@@ -249,27 +323,27 @@ public class UsersController : ControllerBase
   // POST: api/users/forgot-password   { "email": "..." }
   // Emails a 6-digit code for choosing a new password. The answer is the same whatever the email:
   // no account, a locked account, a code sent a moment ago, an email that could not be sent. A stranger
-  // must not learn from here whether an address has an account.
+  // must not learn from here whether an address has an account. Not from how long the answer takes
+  // either: the code is made and emailed after the answer has gone out (IBackgroundMail).
   [HttpPost("forgot-password")]
   public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
   {
-    var ok = new { status = "Success", message = "If that email has an account, a code to reset the password is on its way." };
-
     ApplicationUser user = await _userManager.FindByEmailAsync(dto.Email.Trim());
-    // A locked account stays locked: no new password, so no code either.
-    if (user == null || user.DisabledAt != null) return Ok(ok);
-    // Asked again too soon: the code already sent stays the good one.
-    if (_passwordReset.CooldownRemaining(user) > 0) return Ok(ok);
-
-    try
+    if (user != null)
     {
-      await _passwordReset.IssueCodeAsync(user);
+      string userId = user.Id;
+      await _mail.QueueAsync("password reset code", async services =>
+      {
+        ApplicationUser account = await services.GetRequiredService<UserManager<ApplicationUser>>().FindByIdAsync(userId);
+        // A locked account stays locked: no new password, so no code either.
+        if (account == null || account.DisabledAt != null) return;
+        var passwordReset = services.GetRequiredService<IPasswordResetService>();
+        // Asked again too soon: the code already sent stays the good one.
+        if (passwordReset.CooldownRemaining(account) > 0) return;
+        await passwordReset.IssueCodeAsync(account);
+      });
     }
-    catch (Exception ex) when (ex is SmtpException || ex is InvalidOperationException)
-    {
-      _logger.LogError(ex, "Failed to send a password reset code to {Email}", user.Email);
-    }
-    return Ok(ok);
+    return Ok(new { status = "Success", message = "If that email has an account, a code to reset the password is on its way." });
   }
 
   // POST: api/users/reset-password   { "email": "...", "code": "123456", "newPassword": "..." }
@@ -283,12 +357,7 @@ public class UsersController : ControllerBase
 
     // The password rules first, the same way whether or not there is an account: a password that is
     // too weak says nothing about the email, and does not use up one of the tries at the code.
-    var errors = new List<IdentityError>();
-    foreach (IPasswordValidator<ApplicationUser> validator in _userManager.PasswordValidators)
-    {
-      IdentityResult check = await validator.ValidateAsync(_userManager, user ?? new ApplicationUser(), dto.NewPassword);
-      if (!check.Succeeded) errors.AddRange(check.Errors);
-    }
+    List<IdentityError> errors = await PasswordErrorsAsync(user, dto.NewPassword);
     if (errors.Count > 0) return BadRequest(errors);
 
     if (user == null || !await _passwordReset.ResetAsync(user, dto.Code, dto.NewPassword))
@@ -307,11 +376,13 @@ public class UsersController : ControllerBase
   private IActionResult AccountDisabled() =>
     StatusCode(403, new { status = "Error", code = "AccountDisabled", message = "This account has been locked. Please contact the administrator." });
 
-  private IActionResult LockedOut(ApplicationUser user)
-  {
-    int retryAfter = user.LockoutEnd.HasValue
+  private IActionResult LockedOut(ApplicationUser user) =>
+    LockedOut(user.LockoutEnd.HasValue
       ? Math.Max(1, (int)Math.Ceiling((user.LockoutEnd.Value - DateTimeOffset.UtcNow).TotalSeconds))
-      : 60;
+      : 60);
+
+  private IActionResult LockedOut(int retryAfter)
+  {
     return StatusCode(429, new
     {
       status = "Error",
@@ -507,33 +578,59 @@ public class UsersController : ControllerBase
   }
 
   // PUT: api/users/{id}/journals/{journalId}
+  // The body may carry "version": the entry's version as this device last saw it. If the entry has been
+  // saved from somewhere else since, nothing is written and the answer is 409 "VersionConflict" with the
+  // entry as it is now. Every save that goes through raises the version by one and returns the entry.
+  // Without "version" (web apps from before it existed) the save goes through as it always did.
   [HttpPut("{id}/journals/{journalId}")]
   [Authorize]
   public async Task<ActionResult> UpdateJournal(string id, int journalId, [FromBody] JournalInputDto input)
   {
     if (CurrentUserId != id) return Forbid();
 
-    Journal journal = await _db.Journals.FirstOrDefaultAsync(j => j.JournalId == journalId && j.UserId == id);
-    if (journal == null) return NotFound();
-
-    if (input.Date != journal.Date &&
-        await _db.Journals.AnyAsync(j => j.UserId == id && j.Date == input.Date && j.JournalId != journalId))
+    // Tried again only when another save slipped in between this one's read and its write, and only for
+    // a client that sent no version: one that did is told about the conflict instead.
+    for (int attempt = 0; ; attempt++)
     {
-      return DuplicateDate();
-    }
+      Journal journal = await _db.Journals.FirstOrDefaultAsync(j => j.JournalId == journalId && j.UserId == id);
+      if (journal == null) return NotFound();
 
-    Apply(journal, input);
+      if (input.Version.HasValue && input.Version.Value != journal.Version) return VersionConflict(journal);
 
-    try
-    {
-      await _db.SaveChangesAsync();
-    }
-    catch (DbUpdateException)
-    {
-      return DuplicateDate();
-    }
+      if (input.Date != journal.Date &&
+          await _db.Journals.AnyAsync(j => j.UserId == id && j.Date == input.Date && j.JournalId != journalId))
+      {
+        return DuplicateDate();
+      }
 
-    return NoContent();
+      Apply(journal, input);
+      journal.Version++;
+
+      try
+      {
+        // Version is a concurrency token: the UPDATE only matches the row if it still has the version read above.
+        await _db.SaveChangesAsync();
+      }
+      catch (DbUpdateConcurrencyException)
+      {
+        _db.Entry(journal).State = EntityState.Detached;
+        if (!input.Version.HasValue && attempt < 2) continue;
+
+        Journal current = await _db.Journals.AsNoTracking().FirstOrDefaultAsync(j => j.JournalId == journalId && j.UserId == id);
+        return current == null ? NotFound() : VersionConflict(current);
+      }
+      catch (DbUpdateException)
+      {
+        return DuplicateDate();
+      }
+
+      return Ok(new Response<Journal>
+      {
+        Status = "Success",
+        Message = "Journal updated successfully.",
+        Data = journal
+      });
+    }
   }
 
   // DELETE: api/users/{id}/journals/{journalId}
@@ -635,6 +732,15 @@ public class UsersController : ControllerBase
 
   private ObjectResult DuplicateDate() =>
     Conflict(new { status = "Error", code = "DuplicateDate", message = "You already have an entry for this date." });
+
+  private ObjectResult VersionConflict(Journal current) =>
+    Conflict(new
+    {
+      status = "Error",
+      code = "VersionConflict",
+      message = "This entry was changed on another device.",
+      data = current
+    });
 
   private static void Apply(Journal journal, JournalInputDto input)
   {

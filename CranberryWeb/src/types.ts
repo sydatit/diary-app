@@ -35,6 +35,12 @@ export interface Journal {
    * An entry stays 'plain' until its owner saves it again. Missing means 'plain'.
    */
   textFormat?: TextFormat
+  /**
+   * Goes up by one on the server each time the entry is saved. Sent back with an update, so that the server
+   * can refuse it (409 "VersionConflict") when the entry was saved from another device meanwhile.
+   * Missing from a server older than this.
+   */
+  version?: number
   userId: string
 }
 

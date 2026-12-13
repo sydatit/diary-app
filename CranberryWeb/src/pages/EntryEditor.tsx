@@ -91,8 +91,12 @@ export default function EntryEditor() {
   const saver = useRef<Autosaver | null>(null)
   /** The form came from a draft kept on this device: it goes to the server as soon as the page is up. */
   const restored = useRef(false)
-  /** The server's entry this writing started from, as a fingerprint (and what was sent since without an answer). */
-  const startedFrom = useRef<{ base?: string; sent?: string[] }>({})
+  /**
+   * The server's entry this writing started from: its version, and its fingerprint (with what was sent since
+   * without an answer). The version goes with every save, so the server can refuse one that would write over
+   * what another device saved meanwhile.
+   */
+  const startedFrom = useRef<{ base?: string; sent?: string[]; version?: number }>({})
   /** A text was really changed. Until then an entry stored as plain text is sent back as it was, never as Markdown. */
   const textDirty = useRef(false)
   /** Mood, urge or stress was set by hand: a new entry with only that is worth creating. */
@@ -149,7 +153,7 @@ export default function EntryEditor() {
       open(draft.input)
       restored.current = true
       checkedIn.current = true
-      startedFrom.current = { base: draft.base, sent: draft.sent }
+      startedFrom.current = { base: draft.base, sent: draft.sent, version: draft.version }
     } else if (isNew) {
       setForm({ ...EMPTY, date: toISODate() })
       setLoaded(NO_TEXT)
@@ -166,7 +170,7 @@ export default function EntryEditor() {
             // the same date, and the draft stays a new entry (shown with the notice that the date is taken).
             const twin = draft.tried ? findByDate(list, draft.tried) : undefined
             if (twin && fingerprint(twin) === draft.base) {
-              drafts.put(userId, twin.journalId, { input: draft.input, at: draft.at, base: draft.base })
+              drafts.put(userId, twin.journalId, { input: draft.input, at: draft.at, base: draft.base, version: twin.version })
               drafts.remove(userId, 'new')
               navigate(`/journal/${twin.journalId}`, { replace: true })
               return
@@ -198,7 +202,7 @@ export default function EntryEditor() {
       .then((j) => {
         if (cancelled) return
         open(j)
-        startedFrom.current = { base: fingerprint(j) }
+        startedFrom.current = { base: fingerprint(j), version: j.version }
       })
       .catch((e) => {
         if (cancelled) return
@@ -284,8 +288,9 @@ export default function EntryEditor() {
       id: isNew ? null : Number(id),
       // What the server has is what the form shows, unless the form came from a draft.
       acked: !isNew && !restored.current ? read() : null,
-      // A draft of an existing entry was written earlier, maybe days ago: before it is sent, the saver checks
-      // that the server's entry is still the one it started from, and reports a conflict if it is not.
+      // The version the writing started from goes with every save: the server refuses it (and the saver
+      // reports a conflict) if the entry was saved from another device meanwhile. A draft from before versions
+      // existed has none: for that one the saver reads the server's entry first and compares (`verify`).
       ...startedFrom.current,
       verify: !isNew && restored.current,
       check: (input) => {

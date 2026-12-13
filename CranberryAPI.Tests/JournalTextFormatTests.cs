@@ -82,7 +82,7 @@ public class JournalTextFormatTests : IClassFixture<ApiFactory>
     Session s = await _factory.NewUserAsync(_http);
     int id = await CreateAsync(s, Entry("2026-10-04", "dòng 1\ndòng 2", "plain"));
 
-    (await _http.SendAuthed(HttpMethod.Put, $"/api/users/{s.UserId}/journals/{id}", s.Token, Entry("2026-10-04", "dòng 1\n\ndòng 2", "md"))).ShouldBe(HttpStatusCode.NoContent);
+    (await _http.SendAuthed(HttpMethod.Put, $"/api/users/{s.UserId}/journals/{id}", s.Token, Entry("2026-10-04", "dòng 1\n\ndòng 2", "md"))).ShouldBe(HttpStatusCode.OK);
 
     JsonElement got = await GetAsync(s, id);
     Assert.Equal("md", got.GetProperty("textFormat").GetString());
@@ -95,7 +95,7 @@ public class JournalTextFormatTests : IClassFixture<ApiFactory>
     Session s = await _factory.NewUserAsync(_http);
     int id = await CreateAsync(s, Entry("2026-10-05", "**đậm**", "md"));
 
-    (await _http.SendAuthed(HttpMethod.Put, $"/api/users/{s.UserId}/journals/{id}", s.Token, ApiClient.Journal("2026-10-05", mood: 5))).ShouldBe(HttpStatusCode.NoContent);
+    (await _http.SendAuthed(HttpMethod.Put, $"/api/users/{s.UserId}/journals/{id}", s.Token, ApiClient.Journal("2026-10-05", mood: 5))).ShouldBe(HttpStatusCode.OK);
 
     JsonElement got = await GetAsync(s, id);
     Assert.Equal("md", got.GetProperty("textFormat").GetString());

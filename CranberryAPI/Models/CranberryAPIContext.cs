@@ -22,6 +22,9 @@ public class CranberryAPIContext : IdentityDbContext<ApplicationUser>
     builder.Entity<Journal>()
       .Property(j => j.TextFormat)
       .HasDefaultValue(TextFormats.Plain);
+    builder.Entity<Journal>()
+      .Property(j => j.Version)
+      .HasDefaultValue(0);
 
     builder.Entity<SleepLog>()
       .HasIndex(s => new { s.UserId, s.Date })

@@ -427,6 +427,60 @@ describe('EntryEditor', () => {
       })
     })
 
+    describe('when another device saves the entry while it is open here (both online)', () => {
+      const theirs = { ...entry(3, '2026-11-10'), textFormat: 'md' as const, dayReflection: 'sửa ở **máy khác**', version: 5 }
+      const refused = () => new ApiError(409, 'This entry was changed on another device.', { code: 'VersionConflict', data: theirs })
+      async function typeIntoStaleEntry() {
+        const day = await openExisting({ dayReflection: 'bản gốc', version: 4 })
+        journals.update.mockRejectedValueOnce(refused())
+        type(day, ' viết trên máy này')
+        // The save goes out once the typing has paused.
+        await screen.findByText('This reflection was changed on another device', undefined, { timeout: 4000 })
+        return day
+      }
+
+      it('sends the version it opened; when refused, stops saving and asks, with every word still there', async () => {
+        const day = await typeIntoStaleEntry()
+        expect(journals.update).toHaveBeenCalledTimes(1)
+        expect(journals.update).toHaveBeenCalledWith('u1', 3, expect.objectContaining({ dayReflection: 'bản gốc viết trên máy này' }), false, 4)
+        expect(day).toHaveTextContent('bản gốc viết trên máy này')
+        expect(screen.getByText(/sửa ở máy khác/)).toBeInTheDocument()
+        expect(screen.getByTestId('save-status')).toHaveTextContent('Not saved')
+
+        type(day, ' thêm')
+        await done()
+        expect(screen.getByTestId('location')).toHaveTextContent('/journal/3')
+        expect(journals.update).toHaveBeenCalledTimes(1)
+        expect(drafts.get('u1', 3)?.input.dayReflection).toBe('bản gốc viết trên máy này thêm')
+      })
+
+      it('"Use the version on this device" saves it on top of the version that was shown', async () => {
+        await typeIntoStaleEntry()
+        journals.update.mockImplementation(async (_u, _id, input, _k, version) => ({ ...theirs, ...input, version: version! + 1 }))
+        await act(async () => screen.getByRole('button', { name: 'Use the version on this device' }).click())
+        await waitFor(() => expect(journals.update).toHaveBeenCalledTimes(2))
+        expect(journals.update).toHaveBeenLastCalledWith('u1', 3, expect.objectContaining({ dayReflection: 'bản gốc viết trên máy này' }), false, 5)
+        await waitFor(() => expect(screen.queryByText('This reflection was changed on another device')).not.toBeInTheDocument())
+        await waitFor(() => expect(drafts.list('u1')).toEqual([]))
+      })
+
+      it('"Keep the server version" shows that version, and writing carries on from its version', async () => {
+        await typeIntoStaleEntry()
+        journals.get.mockResolvedValue(theirs)
+        journals.update.mockImplementation(async (_u, _id, input, _k, version) => ({ ...theirs, ...input, version: version! + 1 }))
+        await act(async () => screen.getByRole('button', { name: 'Keep the server version' }).click())
+        const day = await box('How was today?')
+        await waitFor(() => expect(day).toHaveTextContent('sửa ở máy khác'))
+        expect(journals.update).toHaveBeenCalledTimes(1)
+        expect(drafts.list('u1')).toEqual([])
+
+        type(day, '!')
+        await done()
+        expect(journals.update).toHaveBeenCalledTimes(2)
+        expect(journals.update).toHaveBeenLastCalledWith('u1', 3, expect.objectContaining({ dayReflection: 'sửa ở **máy khác!**' }), false, 5)
+      })
+    })
+
     it('does not take over an entry on that date that the lost request did not make', async () => {
       drafts.put('u1', 'new', { input: draftOf('của máy này'), at: 1, tried: toISODate(), base: fingerprint(draftOf('của máy này')) })
       journals.list.mockResolvedValue([{ ...entry(7, toISODate()), dayReflection: 'của máy khác' }])
@@ -474,7 +528,7 @@ describe('EntryEditor', () => {
     it('lets a save that is under way finish first, and sends nothing after the delete', async () => {
       const day = await openExisting()
       const updating = deferred<void>()
-      journals.update.mockReturnValue(updating.promise)
+      journals.update.mockReturnValue(updating.promise as Promise<undefined>)
       journals.remove.mockResolvedValue(undefined)
       freeze()
       type(day, ' a')

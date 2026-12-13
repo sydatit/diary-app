@@ -32,12 +32,17 @@ public class SecurityRegressionTests : IClassFixture<ApiFactory>
     await _http.RegisterAsync(email, "Owner-Passw0rd!");
     await AllowResendAsync(email);
 
+    string ownersCode = _factory.Email.LatestCode(email);
+
+    // The attacker is told what everyone is told; the account is not touched and no new code is sent.
+    // The owner gets a notice that someone tried.
     HttpResponseMessage attack = await _http.RegisterAsync(email, "Attacker-Passw0rd!");
-    attack.ShouldBe(HttpStatusCode.BadRequest);
-    Assert.Equal("PendingVerification", await attack.CodeAsync());
+    attack.ShouldBe(HttpStatusCode.OK);
+    Assert.Equal(CranberryAPI.Services.AccountNoticeService.RegistrationAttemptSubject, _factory.Email.To(email).Last().Subject);
+    Assert.Equal(1, _factory.Email.To(email).Count(m => m.Subject == "Mã xác minh email Unplug"));
 
     // The owner verifies with the code in their inbox: only the owner's password works afterwards.
-    (await _http.VerifyAsync(email, _factory.Email.LatestCode(email))).ShouldBe(HttpStatusCode.OK);
+    (await _http.VerifyAsync(email, ownersCode)).ShouldBe(HttpStatusCode.OK);
     (await _http.SignInAsync(email, "Attacker-Passw0rd!")).ShouldBe(HttpStatusCode.BadRequest);
     (await _http.SignInAsync(email, "Owner-Passw0rd!")).ShouldBe(HttpStatusCode.OK);
   }

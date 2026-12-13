@@ -273,7 +273,7 @@ describe('Autosaver', () => {
 
     it('hold() lets the request under way end and sends nothing after it; discard() forgets the draft', async () => {
       const updating = deferred<void>()
-      api.update.mockReturnValue(updating.promise)
+      api.update.mockReturnValue(updating.promise as Promise<undefined>)
       const s = saver(4, { acked: text('') })
       s.set(text('a'), true)
       await pass(0)
@@ -372,7 +372,7 @@ describe('Autosaver', () => {
 
     it('savesSettled() waits for the request under way', async () => {
       const updating = deferred<void>()
-      api.update.mockReturnValue(updating.promise)
+      api.update.mockReturnValue(updating.promise as Promise<undefined>)
       const s = saver(4, { acked: text('') })
       s.set(text('a'))
       s.release()
@@ -586,6 +586,266 @@ describe('Autosaver', () => {
       expect(s.state.kind).toBe('clash')
       expect(onClash).toHaveBeenCalled()
       expect(drafts.get(U, 'new')?.input).toEqual(text('của máy này'))
+    })
+  })
+
+  describe('versions: two devices on the same entry, both online', () => {
+    const original = text('bản gốc', '2026-12-10')
+    const mine = text('viết trên máy này', '2026-12-10')
+    const more = text('viết trên máy này, rồi viết tiếp', '2026-12-10')
+    const versioned = (input: JournalInput, version: number): Journal => ({ ...stored(4, input), version })
+    const refused = (now: Journal) => new ApiError(409, 'This entry was changed on another device.', { code: 'VersionConflict', data: now })
+    /** A server that keeps the entry's version: saves what carries the current one, refuses the rest. */
+    function server(start: Journal) {
+      let now = start
+      api.update.mockImplementation(async (_u, _id, input, _keepalive, version) => {
+        if (version !== undefined && version !== now.version) throw refused(now)
+        now = versioned(input, now.version! + 1)
+        return now
+      })
+      return {
+        get now() {
+          return now
+        },
+        /** Another device saves. */
+        other(input: JournalInput) {
+          now = versioned(input, now.version! + 1)
+        },
+      }
+    }
+    const opened = (more: Partial<ConstructorParameters<typeof Autosaver>[0]> = {}) =>
+      saver(4, { base: fingerprint(original), acked: original, version: 3, ...more })
+
+    it('every update carries the version this device last saw, and takes the next one from the answer', async () => {
+      const srv = server(versioned(original, 3))
+      const s = opened()
+      s.set(mine, true)
+      await pass(0)
+      expect(api.update).toHaveBeenLastCalledWith(U, 4, mine, false, 3)
+      expect(s.state.kind).toBe('saved')
+
+      s.set(more, true)
+      await pass(MIN_GAP_MS)
+      expect(api.update).toHaveBeenLastCalledWith(U, 4, more, false, 4)
+      expect(s.state.kind).toBe('saved')
+      expect(srv.now).toMatchObject({ dayReflection: more.dayReflection, version: 5 })
+      // The entry is never read first: the server does the comparing.
+      expect(api.get).not.toHaveBeenCalled()
+    })
+
+    it('one device saving again and again never conflicts with itself', async () => {
+      const srv = server(versioned(original, 3))
+      const s = opened()
+      for (let i = 1; i <= 8; i++) {
+        s.set(text('chữ'.repeat(i), '2026-12-10'))
+        // Sometimes mid-request, sometimes after a pause, sometimes forced out.
+        if (i % 3 === 0) await s.flush()
+        else await pass(i % 2 ? DEBOUNCE_MS : 200)
+      }
+      await pass(DEBOUNCE_MS + MIN_GAP_MS)
+      expect(s.state.kind).toBe('saved')
+      expect(srv.now.dayReflection).toBe('chữ'.repeat(8))
+      expect(states).not.toContain('conflict')
+      expect(drafts.list(U)).toEqual([])
+    })
+
+    it('the device that saves second is refused: nothing is written over, and its words stay on the device', async () => {
+      const srv = server(versioned(original, 3))
+      const s = opened()
+      srv.other(text('sửa ở máy khác', '2026-12-10'))
+
+      s.set(mine, true)
+      await pass(0)
+      expect(s.state).toEqual({ kind: 'conflict', server: srv.now })
+      expect(srv.now.dayReflection).toBe('sửa ở máy khác')
+      expect(drafts.get(U, 4)?.input).toEqual(mine)
+
+      // Autosave for this entry stops there, whatever is typed, however long it waits.
+      s.set(more, true)
+      await s.flush()
+      await pass(120_000)
+      expect(api.update).toHaveBeenCalledTimes(1)
+      expect(s.state.kind).toBe('conflict')
+      expect(srv.now.dayReflection).toBe('sửa ở máy khác')
+      expect(drafts.get(U, 4)?.input).toEqual(more)
+    })
+
+    it('"use this device" writes on top of the version that was shown', async () => {
+      const srv = server(versioned(original, 3))
+      const s = opened()
+      srv.other(text('sửa ở máy khác', '2026-12-10'))
+      s.set(mine, true)
+      await pass(0)
+
+      s.resolve('local')
+      await pass(MIN_GAP_MS)
+      expect(api.update).toHaveBeenLastCalledWith(U, 4, mine, false, 4)
+      expect(s.state.kind).toBe('saved')
+      expect(srv.now).toMatchObject({ dayReflection: mine.dayReflection, version: 5 })
+      expect(drafts.list(U)).toEqual([])
+
+      // And autosave carries on from there.
+      s.set(more, true)
+      await pass(MIN_GAP_MS)
+      expect(srv.now).toMatchObject({ dayReflection: more.dayReflection, version: 6 })
+    })
+
+    it('"use this device" asks again if the entry changed once more before the choice was made', async () => {
+      const srv = server(versioned(original, 3))
+      const s = opened()
+      srv.other(text('sửa ở máy khác', '2026-12-10'))
+      s.set(mine, true)
+      await pass(0)
+      srv.other(text('máy khác sửa lần nữa', '2026-12-10'))
+
+      s.resolve('local')
+      await pass(MIN_GAP_MS)
+      expect(s.state).toEqual({ kind: 'conflict', server: srv.now })
+      expect(srv.now.dayReflection).toBe('máy khác sửa lần nữa')
+    })
+
+    it('"keep the server": nothing is sent and the draft is forgotten', async () => {
+      const srv = server(versioned(original, 3))
+      const s = opened()
+      srv.other(text('sửa ở máy khác', '2026-12-10'))
+      s.set(mine, true)
+      await pass(0)
+
+      s.resolve('server')
+      await pass(120_000)
+      expect(api.update).toHaveBeenCalledTimes(1)
+      expect(srv.now.dayReflection).toBe('sửa ở máy khác')
+      expect(drafts.list(U)).toEqual([])
+    })
+
+    it("this device's own save that arrived without its answer is not mistaken for another device", async () => {
+      const srv = server(versioned(original, 3))
+      const s = opened()
+      // The PUT reaches the server; the answer is lost on the way back.
+      api.update.mockImplementationOnce(async (_u, _id, input) => {
+        srv.other(input)
+        throw offline()
+      })
+      s.set(mine, true)
+      await pass(0)
+      expect(s.state.kind).toBe('offline')
+      expect(drafts.get(U, 4)).toMatchObject({ version: 3, sent: [fingerprint(mine)] })
+
+      s.set(more)
+      await pass(2000)
+      expect(s.state.kind).toBe('saved')
+      expect(states).not.toContain('conflict')
+      expect(srv.now).toMatchObject({ dayReflection: more.dayReflection, version: 5 })
+      expect(api.get).not.toHaveBeenCalled()
+    })
+
+    it('the same when nothing more was written: the server already has it, so it is simply saved', async () => {
+      const srv = server(versioned(original, 3))
+      const s = opened()
+      api.update.mockImplementationOnce(async (_u, _id, input) => {
+        srv.other(input)
+        throw offline()
+      })
+      s.set(mine, true)
+      await pass(0)
+      await pass(2000)
+      expect(s.state.kind).toBe('saved')
+      expect(srv.now.version).toBe(4)
+      expect(drafts.list(U)).toEqual([])
+    })
+
+    it('but after a spell without a connection, another device\'s change is still a conflict', async () => {
+      const srv = server(versioned(original, 3))
+      const s = opened()
+      api.update.mockRejectedValueOnce(offline())
+      s.set(mine, true)
+      await pass(0)
+      srv.other(text('sửa ở máy khác', '2026-12-10'))
+      await pass(2000)
+      expect(s.state).toEqual({ kind: 'conflict', server: srv.now })
+      expect(drafts.get(U, 4)?.input).toEqual(mine)
+    })
+
+    it('a draft left by an earlier visit goes out with its version, and is not sent over a newer entry', async () => {
+      const srv = server(versioned(original, 3))
+      drafts.put(U, 4, { input: mine, at: 1, base: fingerprint(original), version: 3 })
+      const onConflict = vi.fn()
+      resumeDrafts(U, onConflict)
+      await pass(0)
+      expect(api.update).toHaveBeenCalledWith(U, 4, mine, false, 3)
+      expect(api.get).not.toHaveBeenCalled()
+      expect(onConflict).not.toHaveBeenCalled()
+      expect(drafts.list(U)).toEqual([])
+
+      // The same draft again, but meanwhile the entry was saved elsewhere.
+      srv.other(text('sửa ở máy khác', '2026-12-10'))
+      drafts.put(U, 4, { input: more, at: 2, base: fingerprint(mine), version: 4 })
+      resumeDrafts(U, onConflict)
+      await pass(120_000)
+      expect(onConflict).toHaveBeenCalledTimes(1)
+      expect(onConflict).toHaveBeenCalledWith(4)
+      expect(srv.now.dayReflection).toBe('sửa ở máy khác')
+      expect(drafts.get(U, 4)).toMatchObject({ input: more, version: 4 })
+    })
+
+    it('a draft from before versions existed is still compared by its text, then saved on the version found', async () => {
+      server(versioned(original, 3))
+      api.get.mockResolvedValue(versioned(original, 3))
+      drafts.put(U, 4, { input: mine, at: 1, base: fingerprint(original) })
+      resumeDrafts(U)
+      await pass(0)
+      expect(api.get).toHaveBeenCalledWith(U, 4)
+      expect(api.update).toHaveBeenCalledWith(U, 4, mine, false, 3)
+      expect(drafts.list(U)).toEqual([])
+    })
+
+    it('a new entry takes its version from the create, and the next save carries it', async () => {
+      api.create.mockImplementation(async (_u, input) => ({ ...stored(9, input), version: 0 }))
+      api.update.mockImplementation(async (_u, id, input, _k, version) => ({ ...stored(id, input), version: version! + 1 }))
+      const s = saver(null)
+      s.set(text('a'), true)
+      await pass(0)
+      s.set(text('ab'), true)
+      await pass(MIN_GAP_MS)
+      expect(api.update).toHaveBeenLastCalledWith(U, 9, text('ab'), false, 0)
+      s.set(text('abc'), true)
+      await pass(MIN_GAP_MS)
+      expect(api.update).toHaveBeenLastCalledWith(U, 9, text('abc'), false, 1)
+    })
+
+    it('coming back to an entry while its last save is still under way does not trip over that save', async () => {
+      const srv = server(versioned(original, 3))
+      const first = opened()
+      const landing = deferred<void>()
+      api.update.mockImplementationOnce(async (_u, _id, input) => {
+        await landing.promise
+        srv.other(input)
+        return srv.now
+      })
+      first.set(mine, true)
+      await pass(0)
+      first.release()
+
+      // The page is opened again and reads the entry before that save has landed: version 3 still.
+      const second = opened()
+      second.set(more, true)
+      landing.resolve()
+      await pass(MIN_GAP_MS)
+      expect(second.state.kind).toBe('saved')
+      expect(states).not.toContain('conflict')
+      expect(srv.now).toMatchObject({ dayReflection: more.dayReflection, version: 5 })
+    })
+
+    it('a server from before versions (no answer body) is saved to as it always was', async () => {
+      api.update.mockResolvedValue(undefined)
+      const s = opened({ version: undefined })
+      s.set(mine, true)
+      await pass(0)
+      s.set(more, true)
+      await pass(MIN_GAP_MS)
+      expect(api.update).toHaveBeenNthCalledWith(1, U, 4, mine)
+      expect(api.update).toHaveBeenNthCalledWith(2, U, 4, more)
+      expect(s.state.kind).toBe('saved')
     })
   })
 })

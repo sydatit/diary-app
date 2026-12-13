@@ -166,6 +166,11 @@ export default function VerifyEmail() {
             {cooldown > 0 ? t('verify.resendIn', { s: cooldown }) : resending ? t('verify.sending') : t('verify.resend')}
           </button>
         </p>
+        {/* Registering an email that has an account looks the same as a new one (so that nobody can test
+            which emails are registered here); the owner gets a notice by email instead of a code. */}
+        <p className="resend">
+          {t('verify.hasAccount')} <Link to="/signin">{t('verify.hasAccountSignIn')}</Link>.
+        </p>
       </form>
     </AuthLayout>
   )

@@ -27,6 +27,15 @@ public class ApiFactory : WebApplicationFactory<Program>
   public FakeEmailService Email { get; } = new();
   public FakeTranscriber Transcriber { get; } = new();
 
+  /// <summary>
+  /// False (the default): emails the API sends "after the answer" are sent before it instead, so a test can
+  /// read the mailbox as soon as it has the answer. True: the real queue, for tests about response times.
+  /// </summary>
+  protected virtual bool QueuedMail => false;
+
+  /// <summary>Resolves once every email queued so far has been sent (or has failed).</summary>
+  public Task MailIdleAsync() => Services.GetRequiredService<BackgroundMail>().WhenIdleAsync();
+
   static ApiFactory()
   {
     // .NET 6 minimal hosting reads builder.Configuration before WebApplicationFactory can add settings,
@@ -51,6 +60,11 @@ public class ApiFactory : WebApplicationFactory<Program>
 
       services.RemoveAll<IEmailService>();
       services.AddSingleton<IEmailService>(Email);
+      if (!QueuedMail)
+      {
+        services.RemoveAll<IBackgroundMail>();
+        services.AddSingleton<IBackgroundMail, InlineMail>();
+      }
       services.RemoveAll<ITranscriptionService>();
       services.AddSingleton<ITranscriptionService>(Transcriber);
     });
@@ -106,4 +120,25 @@ public class ApiFactory : WebApplicationFactory<Program>
       try { File.Delete(f); } catch (IOException) { }
     }
   }
+}
+
+/// <summary>The API with its real mail queue: the answer goes out first, the email after.</summary>
+public class QueuedMailApiFactory : ApiFactory
+{
+  protected override bool QueuedMail => true;
+}
+
+/// <summary>Does the queued work at once, the way the queue would (own scope, failures only logged).</summary>
+public class InlineMail : IBackgroundMail
+{
+  private readonly IServiceScopeFactory _scopes;
+  private readonly Microsoft.Extensions.Logging.ILogger<InlineMail> _logger;
+
+  public InlineMail(IServiceScopeFactory scopes, Microsoft.Extensions.Logging.ILogger<InlineMail> logger)
+  {
+    _scopes = scopes;
+    _logger = logger;
+  }
+
+  public Task QueueAsync(string what, Func<IServiceProvider, Task> work) => BackgroundMail.RunAsync(_scopes, _logger, what, work);
 }

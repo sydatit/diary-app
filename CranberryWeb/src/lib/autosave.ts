@@ -23,8 +23,9 @@ export type SaveState =
   /** A new entry whose date already has an entry. */
   | { kind: 'clash' }
   /**
-   * The entry was changed on another device since this writing started from it. Nothing is sent, and what
-   * was written here stays on this device, until `resolve()` says which of the two to keep.
+   * The entry was changed on another device since this writing started from it: the server refused the save
+   * (its version of the entry has moved on), or an old draft was found to start from another text. Nothing
+   * is sent, and what was written here stays on this device, until `resolve()` says which of the two to keep.
    */
   | { kind: 'conflict'; server: Journal }
   /** The server (or `check`) said no to this text; nothing is sent until it changes. */
@@ -47,8 +48,14 @@ interface Options {
   /** See `Draft.sent`. */
   sent?: string[]
   /**
-   * What is about to be sent was written earlier (a draft found on this device): read the server's entry
-   * first, and do not write over it if it is no longer the one the draft started from.
+   * The entry's version on the server as this device last saw it (see `Draft.version`). Sent with every
+   * update; the server answers 409 instead of saving when the entry has another version by now.
+   */
+  version?: number
+  /**
+   * Only matters while no version is known (a draft from before versions, a server from before them):
+   * what is about to be sent was written earlier, so read the server's entry first, and do not write over
+   * it if it is no longer the one the draft started from.
    */
   verify?: boolean
   /** Why this input must not be sent (a text too long), or null. */
@@ -68,6 +75,15 @@ const liveKey = (userId: string, slot: DraftSlot) => `${userId}.${slot}`
 /** The server answered and did not do it (as opposed to: no answer, so it may have). */
 const answeredNo = (e: unknown) => e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429
 
+/** The entry as the server has it now, when it refused an update because its version had moved on; else null. */
+function refusedFor(e: unknown): Journal | null {
+  if (!(e instanceof ApiError) || e.status !== 409 || e.code !== 'VersionConflict') return null
+  const theirs = (e.body as { data?: unknown } | null)?.data
+  return theirs && typeof theirs === 'object' && typeof (theirs as Journal).date === 'string' ? (theirs as Journal) : null
+}
+/** How often one save adopts a newer version of this device's own writing before it gives up and asks. */
+const MAX_OWN_VERSION_RETRIES = 2
+
 export class Autosaver {
   id: number | null
   state: SaveState = { kind: 'idle' }
@@ -82,6 +98,7 @@ export class Autosaver {
   private tried: string | undefined
   private base: string | undefined
   private sent: string[]
+  private version: number | undefined
   private verify: boolean
   private conflict: Journal | null = null
   private timer: number | undefined
@@ -102,6 +119,7 @@ export class Autosaver {
     this.acked = options.acked ? JSON.stringify(options.acked) : null
     this.base = options.base
     this.sent = options.sent ?? []
+    this.version = options.version
     this.verify = !!options.verify
     if (this.id === null) {
       const kept = drafts.get(options.userId, 'new')
@@ -116,6 +134,8 @@ export class Autosaver {
         // What it sent last is what the server has now.
         if (prev.base !== undefined) this.base = prev.base
         this.sent = prev.sent
+        // Its saves moved the version on after this page read the entry.
+        if (prev.version !== undefined && (this.version === undefined || prev.version > this.version)) this.version = prev.version
         if (this.id !== null) return
         this.tried = prev.tried
         if (prev.id !== null) this.adopt(prev.id)
@@ -190,6 +210,8 @@ export class Autosaver {
     this.conflict = null
     this.base = fingerprint(theirs)
     this.sent = []
+    // On top of the version that was shown: if the entry changes yet again before this lands, it is asked again.
+    this.version = theirs.version
     this.verify = false
     if (this.pending) this.keep(this.pending)
     this.show({ kind: 'saving' })
@@ -245,7 +267,14 @@ export class Autosaver {
 
   /** Write what is waiting to this device. */
   private keep(input: JournalInput) {
-    drafts.put(this.o.userId, this.slot, { input, at: Date.now(), tried: this.tried, base: this.base, ...(this.sent.length ? { sent: this.sent } : {}) })
+    drafts.put(this.o.userId, this.slot, {
+      input,
+      at: Date.now(),
+      tried: this.tried,
+      base: this.base,
+      ...(this.sent.length ? { sent: this.sent } : {}),
+      ...(this.version !== undefined ? { version: this.version } : {}),
+    })
   }
 
   private show(state: SaveState) {
@@ -302,20 +331,42 @@ export class Autosaver {
       if (this.id === null) {
         await this.create(input, keepalive)
       } else {
-        if (this.verify) {
+        if (this.verify && this.version === undefined) {
+          // No version to send (a draft from before versions existed): compare the texts instead.
           const theirs = await journalsApi.get(userId, this.id)
           const now = fingerprint(theirs)
           if (now !== this.base && now !== fingerprint(input) && !this.sent.includes(now)) {
             // Changed on another device since this was written. Not ours to overwrite: ask.
-            this.conflict = theirs
-            this.show({ kind: 'conflict', server: theirs })
-            if (this.released) void this.stop()
+            this.ask(theirs)
             return
           }
+          this.version = theirs.version
           this.verify = false
         }
-        if (keepalive) await journalsApi.update(userId, this.id, input, true)
-        else await journalsApi.update(userId, this.id, input)
+        for (let retries = 0; ; retries++) {
+          try {
+            this.version = (await this.update(this.id, input, keepalive))?.version
+            break
+          } catch (e) {
+            const theirs = refusedFor(e)
+            if (!theirs) throw e
+            // The entry has moved on since the version this device knew. That is another device's writing,
+            // unless the text there is this device's own: a save that arrived while its answer did not.
+            const now = fingerprint(theirs)
+            if (now === fingerprint(input)) {
+              // The server has exactly this already.
+              this.version = theirs.version
+              break
+            }
+            if ((now === this.base || this.sent.includes(now)) && retries < MAX_OWN_VERSION_RETRIES) {
+              this.version = theirs.version
+              continue
+            }
+            this.ask(theirs)
+            return
+          }
+        }
+        if (this.version !== undefined) this.verify = false
       }
     } catch (e) {
       this.failed(e, json)
@@ -330,7 +381,7 @@ export class Autosaver {
     const kept = drafts.get(userId, this.slot)
     if (kept && JSON.stringify(kept.input) === json) drafts.remove(userId, this.slot)
     // What was written meanwhile now starts from what the server just took.
-    else if (kept) drafts.put(userId, this.slot, { input: kept.input, at: kept.at, base: this.base })
+    else if (kept) drafts.put(userId, this.slot, { input: kept.input, at: kept.at, base: this.base, ...(this.version !== undefined ? { version: this.version } : {}) })
     if (this.pendingJson !== json) {
       // More was written while this was on its way.
       this.schedule(0)
@@ -338,6 +389,20 @@ export class Autosaver {
     }
     this.show({ kind: 'saved', at: this.savedAt })
     if (this.released) void this.stop()
+  }
+
+  /** Changed on another device: nothing more is sent until `resolve()`. What was written here stays in its draft. */
+  private ask(theirs: Journal) {
+    this.conflict = theirs
+    this.show({ kind: 'conflict', server: theirs })
+    if (this.released) void this.stop()
+  }
+
+  /** The update request, carrying the version when one is known. */
+  private update(id: number, input: JournalInput, keepalive: boolean) {
+    const { userId } = this.o
+    if (this.version !== undefined) return journalsApi.update(userId, id, input, keepalive, this.version)
+    return keepalive ? journalsApi.update(userId, id, input, true) : journalsApi.update(userId, id, input)
   }
 
   private async create(input: JournalInput, keepalive: boolean) {
@@ -351,8 +416,9 @@ export class Autosaver {
         throw new ApiError(409, 'An entry for this date already exists.', { code: 'DuplicateDate' })
       }
       if (twin) {
+        this.version = twin.version
         this.adopt(twin.journalId)
-        await journalsApi.update(userId, twin.journalId, input)
+        this.version = (await this.update(twin.journalId, input, false))?.version
         return
       }
     }
@@ -364,6 +430,7 @@ export class Autosaver {
       if (answeredNo(e)) this.markTried(undefined)
       throw e
     }
+    this.version = made.version
     this.adopt(made.journalId)
   }
 
@@ -379,7 +446,7 @@ export class Autosaver {
     const { userId } = this.o
     const kept = drafts.get(userId, 'new')
     if (kept) {
-      drafts.put(userId, id, { input: kept.input, at: kept.at, base: this.base })
+      drafts.put(userId, id, { input: kept.input, at: kept.at, base: this.base, ...(this.version !== undefined ? { version: this.version } : {}) })
       drafts.remove(userId, 'new')
     }
     if (live.get(liveKey(userId, 'new')) === this) live.delete(liveKey(userId, 'new'))
@@ -443,6 +510,7 @@ export function resumeDrafts(userId: string, onConflict?: (id: number) => void) 
       id: slot === 'new' ? null : slot,
       base: draft.base,
       sent: draft.sent,
+      version: draft.version,
       verify: true,
       // Changed on another device meanwhile: the draft stays here, and its owner decides in the editor.
       onState: (state) => {
