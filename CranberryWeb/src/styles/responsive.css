@@ -145,12 +145,8 @@
     justify-self: stretch;
     justify-content: center;
   }
-  .card,
-  .editor-section {
+  .card {
     padding: 18px;
-  }
-  .mood-emoji {
-    font-size: 22px;
   }
   .otp input {
     height: 50px;

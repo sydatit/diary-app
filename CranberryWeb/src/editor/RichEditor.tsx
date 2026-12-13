@@ -23,7 +23,7 @@ interface Props {
   initial?: string | null
   initialFormat?: TextFormat
   readOnly?: boolean
-  /** Rendered inside the box, bottom-right (the voice recorder). */
+  /** Rendered beside the label (the voice recorder). */
   addon?: ReactNode
   onFocusChange?: (editor: Editor, focused: boolean) => void
 }
@@ -31,7 +31,7 @@ interface Props {
 const isEmptyParagraph = (node: JSONContent | undefined) => node?.type === 'paragraph' && !node.content?.length
 
 /**
- * One rich-text field: paragraphs, headings, bold, italic, strike, bullet / numbered / task lists and
+ * One section of the writing sheet, a heading and its rich text: paragraphs, headings, bold, italic, strike, bullet / numbered / task lists and
  * quotes, stored as Markdown. An entry stored as plain text is opened line by line, never as Markdown.
  *
  * The editor owns its text (it is not a controlled input); read it through the ref when saving.
@@ -89,12 +89,14 @@ export const RichEditor = forwardRef<RichEditorHandle, Props>(function RichEdito
 
   return (
     <div className="field prompt">
-      <label id={labelId} onClick={() => editor?.commands.focus()}>
-        {label}
-      </label>
-      <div className={`rich-wrap${addon ? ' has-addon' : ''}`} aria-busy={readOnly || undefined}>
+      <div className="prompt-head">
+        <label id={labelId} onClick={() => editor?.commands.focus()}>
+          {label}
+        </label>
+        {addon && <div className="prompt-addon">{addon}</div>}
+      </div>
+      <div className="rich-wrap" aria-busy={readOnly || undefined}>
         <EditorContent editor={editor} className="rich-text" />
-        {addon && <div className="textarea-addon">{addon}</div>}
       </div>
     </div>
   )

@@ -206,7 +206,7 @@ export default function EntryEditor() {
   const d = parseDate(form.date)
 
   return (
-    <div className="page narrow">
+    <div className="page narrow editor-page">
       <button className="back" onClick={() => navigate(-1)}>
         <ArrowLeft size={16} /> {t('common.back')}
       </button>
@@ -221,33 +221,21 @@ export default function EntryEditor() {
       </header>
 
       <form onSubmit={save} className="editor">
-        <section className="card editor-section">
-          <h2 className="editor-title">{t('editor.checkIn')}</h2>
-          <Field label={t('editor.date')} type="date" required max={toISODate()} value={form.date} onChange={(e) => set('date', e.target.value)} />
+        {/* The day's numbers, as a thin strip above the writing. */}
+        <section className="checkin" aria-label={t('editor.checkIn')}>
+          <Field className="checkin-item checkin-date" label={t('editor.date')} type="date" required max={toISODate()} value={form.date} onChange={(e) => set('date', e.target.value)} />
+          <MoodPicker value={form.mood} onChange={(n) => set('mood', n)} />
+          <UrgeSlider value={form.urgeLevel} onChange={(n) => set('urgeLevel', n)} />
+          <StressSlider value={form.stressLevel ?? 5} onChange={(n) => set('stressLevel', n)} />
           {clash && (
             <p className="notice">
               {t('editor.clash')} <Link to={`/journal/${clash.journalId}`}>{t('editor.openIt')}</Link>
             </p>
           )}
-
-          <div className="field">
-            <label>{t('editor.moodQ')}</label>
-            <MoodPicker value={form.mood} onChange={(n) => set('mood', n)} />
-          </div>
-
-          <div className="field">
-            <label>{t('editor.urgeQ')}</label>
-            <UrgeSlider value={form.urgeLevel} onChange={(n) => set('urgeLevel', n)} />
-          </div>
-
-          <div className="field">
-            <label>{t('editor.stressQ')}</label>
-            <StressSlider value={form.stressLevel ?? 5} onChange={(n) => set('stressLevel', n)} />
-          </div>
         </section>
 
-        <section className="card editor-section">
-          <h2 className="editor-title">{t('editor.reflection')}</h2>
+        {/* One sheet of paper: the four questions are its headings, each with its own text under it. */}
+        <section className="sheet">
           <EditorToolbar editor={activeEditor} focused={typing} />
           {PROMPTS.map(({ field, label, placeholder }) => (
             <RichEditor
@@ -275,7 +263,7 @@ export default function EntryEditor() {
         </section>
 
         <Alert>{error}</Alert>
-        <div className="row end">
+        <div className="row end editor-actions">
           <Button type="button" variant="secondary" onClick={() => navigate(-1)}>
             {t('common.cancel')}
           </Button>

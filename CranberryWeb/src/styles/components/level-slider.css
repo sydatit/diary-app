@@ -1,47 +1,40 @@
-/* ---------- Level sliders (urge, stress) ---------- */
-.urge-slider {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.urge-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.urge-value {
-  font-family: var(--font-serif);
-  font-size: 34px;
-  line-height: 1;
-  font-weight: 500;
-  transition: color 0.2s;
-}
-.urge-value small {
-  font-size: 15px;
-  color: var(--muted);
-  margin-left: 2px;
-}
-.urge-scale {
+/* ---------- Level (urge, stress): ten steps in a row ---------- */
+.level-scale {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
-  gap: 6px;
+  gap: 4px;
 }
-.urge-step {
-  height: 28px;
-  border-radius: 7px;
+/* The button is the touch target; the bar drawn inside it is what you see. */
+.level-step {
+  position: relative;
+  height: 32px;
+  padding: 0;
   border: 0;
-  background: var(--bg-soft);
-  transition: background 0.2s, transform 0.1s;
+  border-radius: 6px;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
 }
-.urge-step:hover {
-  transform: translateY(-2px);
+.level-step::before {
+  content: '';
+  position: absolute;
+  inset: 9px 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  transition: background 0.2s, inset 0.12s;
 }
-.urge-ends {
-  display: flex;
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--muted);
+.level-step.on::before {
+  background: var(--level);
 }
+@media (hover: hover) {
+  .level-step:hover::before {
+    inset: 6px 0;
+  }
+}
+.level-step:focus-visible {
+  outline-offset: 0;
+}
+
+/* Ten dots: a level at a glance on an entry card. */
 .urge-dots {
   display: inline-flex;
   gap: 3px;
