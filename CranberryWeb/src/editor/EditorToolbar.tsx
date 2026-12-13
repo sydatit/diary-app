@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { useEditorState } from '@tiptap/react'
 import type { Command, Editor } from '@tiptap/core'
 import { TextSelection } from '@tiptap/pm/state'
@@ -16,6 +16,8 @@ interface Tool {
 }
 
 const SIZE = 18
+/** Height of the bar (see RichEditor.css) plus a little air between it and the line being typed. */
+const BAR_ROOM = 48 + 12
 
 /**
  * Whether the selection is in a block of this kind (a heading, a list, a quote).
@@ -96,11 +98,40 @@ function idOf(editor: Editor | null): number {
  * It normally sticks to the top of the page while the text scrolls. On a phone with the keyboard open
  * (`focused` and the visible area shrunk) it docks right above the keyboard instead, so it is never
  * hidden behind it; the slot it left keeps its height so the text does not jump.
+ *
+ * Docked, the bar itself covers the strip right above the keyboard, which is exactly where the phone
+ * puts the line that was tapped. So when it docks, and whenever the cursor moves while it is docked,
+ * the page is scrolled until the cursor's line is above the bar. The page also gets extra room at its
+ * end for as long (`--keyboard-room`), or its last lines could never be scrolled that high.
  */
 export function EditorToolbar({ editor, focused = false }: { editor: Editor | null; focused?: boolean }) {
   const { t } = useI18n()
   const keyboardTop = useKeyboardDock(focused)
   const docked = keyboardTop !== null
+  const top = useRef(keyboardTop)
+  top.current = keyboardTop
+
+  useEffect(() => {
+    if (!docked || !editor) return
+    const root = document.documentElement
+    const reveal = () => {
+      if (top.current === null || editor.isDestroyed) return
+      root.style.setProperty('--keyboard-room', `${Math.max(0, window.innerHeight - top.current) + BAR_ROOM}px`)
+      try {
+        const caret = editor.view.coordsAtPos(editor.state.selection.head)
+        const over = caret.bottom - (top.current - BAR_ROOM)
+        if (over > 0) window.scrollBy(0, over)
+      } catch {
+        // No layout to measure (the editor is not on screen): nothing to scroll to.
+      }
+    }
+    reveal()
+    editor.on('selectionUpdate', reveal)
+    return () => {
+      editor.off('selectionUpdate', reveal)
+      root.style.removeProperty('--keyboard-room')
+    }
+  }, [docked, editor])
 
   return (
     <div className="rich-toolbar-slot">
