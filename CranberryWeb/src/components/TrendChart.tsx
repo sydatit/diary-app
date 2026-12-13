@@ -1,9 +1,10 @@
 import type { DayPoint } from '../lib/stats'
 import { levelColor, moodOf } from '../lib/stats'
+import { MoodGlyph } from './MoodFace'
 import { useI18n } from '../i18n'
 
 /**
- * Bars = urge to grab the phone (1–10, coloured by level), line = stress on the same 1–10 scale, emoji row = mood.
+ * Bars = urge to grab the phone (1–10, coloured by level), line = stress on the same 1–10 scale, row of faces = mood.
  * A bar's height says the level; its colour only repeats it.
  */
 export function TrendChart({ data }: { data: DayPoint[] }) {
@@ -68,9 +69,14 @@ export function TrendChart({ data }: { data: DayPoint[] }) {
                 {i % 2 === data.length % 2 || data.length <= 7 ? fmt.dayNum(d.date) : ''}
               </text>
               {d.mood != null && (
-                <text x={x(i)} y={H - 6} className="chart-mood" textAnchor="middle">
-                  {moodOf(d.mood).emoji}
-                </text>
+                // Named by the <title> of the day; sized in chart.css (bigger on a phone, where the chart is scaled down).
+                <g transform={`translate(${x(i)} ${H - 15})`} aria-hidden="true">
+                  <g className={`chart-mood mood-${moodOf(d.mood).value}`}>
+                    <g transform="translate(-12 -12)">
+                      <MoodGlyph value={d.mood} />
+                    </g>
+                  </g>
+                </g>
               )}
             </g>
           )

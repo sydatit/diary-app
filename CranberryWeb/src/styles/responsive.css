@@ -10,7 +10,21 @@
     display: none;
   }
   .auth-logo {
-    display: block;
+    visibility: visible;
+  }
+}
+@media (max-width: 480px) {
+  .auth-bar {
+    padding: 8px 8px 8px 16px;
+    min-height: 60px;
+  }
+  /* The sheet starts under the bar: a form that grows (errors, password rules) does not jump about. */
+  .auth-body {
+    justify-content: flex-start;
+    padding: 12px 12px 32px;
+  }
+  .auth-card {
+    padding: 24px 20px 26px;
   }
 }
 
@@ -43,9 +57,12 @@
     gap: 6px;
     flex-wrap: nowrap;
   }
-  .topbar .icon-btn {
-    width: 40px;
-    height: 40px;
+  /* On a phone every button is a full 44 px high. */
+  .segmented button {
+    height: var(--control);
+  }
+  .btn-ghost {
+    min-width: var(--control);
   }
   .main {
     padding: 22px 16px calc(110px + env(safe-area-inset-bottom));
@@ -122,7 +139,7 @@
     font-size: 22px;
   }
   .chart-mood {
-    font-size: 26px;
+    transform: scale(1.25);
   }
   .chart-line {
     stroke-width: 3.5;
@@ -168,19 +185,20 @@
   .segmented {
     width: 100%;
   }
+  .segmented {
+    border-radius: 26px;
+  }
   .segmented button {
     flex: 1;
     padding: 0 8px;
   }
-  .profile-row {
-    flex-wrap: wrap;
+  .settings-row {
+    padding: 16px 18px;
   }
-  .profile-row > .btn,
-  .danger-zone > .btn {
+  .settings-row > .btn {
     width: 100%;
   }
-  .appearance > .grow,
-  .danger-zone > .grow {
+  .settings-row:not(.profile-row) > .grow {
     flex-basis: 100%;
   }
 }

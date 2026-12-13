@@ -91,9 +91,8 @@
   border-radius: 50%;
   flex: none;
 }
-.tag-emoji {
-  font-size: 13px;
-  line-height: 1;
+.tag .mood-face {
+  margin-left: -3px;
 }
 .month {
   display: flex;
@@ -218,7 +217,7 @@
   border: 0;
   background: transparent;
   padding: 0 14px;
-  height: 32px;
+  height: 36px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 500;

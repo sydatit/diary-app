@@ -96,7 +96,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
+  min-height: var(--control);
+  padding: 8px 16px;
   border-radius: 999px;
   background: var(--good-soft);
   color: var(--sage);
@@ -183,6 +184,10 @@
   font-size: 30px;
   font-weight: 500;
   line-height: 1.25;
+  /* a mood face stands on the same line as the numbers beside it */
+  display: flex;
+  align-items: center;
+  min-height: 1.25em;
 }
 .stat-value.none {
   color: var(--muted);

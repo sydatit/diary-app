@@ -17,7 +17,7 @@ interface Tool {
 
 const SIZE = 18
 /** Height of the bar (see RichEditor.css) plus a little air between it and the line being typed. */
-const BAR_ROOM = 48 + 12
+const BAR_ROOM = 52 + 12
 
 /**
  * Whether the selection is in a block of this kind (a heading, a list, a quote).

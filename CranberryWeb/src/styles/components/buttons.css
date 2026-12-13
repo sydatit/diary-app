@@ -72,8 +72,8 @@
 .icon-btn {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--control);
+  height: var(--control);
   border-radius: var(--radius-sm);
   border: 0;
   background: transparent;

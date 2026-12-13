@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { BrandMark } from '../components/Brand'
+import { Brand, BrandMark } from '../components/Brand'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { LangToggle } from '../components/LangToggle'
 import { useI18n } from '../i18n'
@@ -15,21 +15,26 @@ export function AuthLayout({ title, subtitle, children, footer }: { title: strin
           <p>{t('auth.pitch')}</p>
         </div>
       </div>
-      <div className="auth-main">
-        <div className="auth-theme">
-          <LangToggle />
-          <ThemeToggle />
-        </div>
-        <div className="auth-card">
+      <main className="auth-main">
+        <div className="auth-bar">
           <div className="auth-logo">
-            <BrandMark size={36} />
+            <Brand />
           </div>
-          <h1>{title}</h1>
-          {subtitle && <p className="muted">{subtitle}</p>}
-          {children}
+          <div className="auth-theme">
+            <LangToggle />
+            <ThemeToggle />
+          </div>
+        </div>
+        <div className="auth-body">
+          {/* The sheet of paper the form is on, like the writing screen. */}
+          <div className="auth-card">
+            <h1>{title}</h1>
+            {subtitle && <p className="muted">{subtitle}</p>}
+            {children}
+          </div>
           <div className="auth-footer">{footer}</div>
         </div>
-      </div>
+      </main>
     </div>
   )
 }

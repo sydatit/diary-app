@@ -288,12 +288,12 @@ describe('toolbar on a phone keyboard', () => {
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {})
     try {
       show({ focused: true, initial: 'một dòng' })
-      // The cursor's line sits 20px above the keyboard: under the 48px bar.
+      // The cursor's line sits 20px above the keyboard: under the 52px bar.
       const coords = vi.spyOn(editor.view, 'coordsAtPos').mockReturnValue({ left: 0, right: 0, top: 410, bottom: 430 })
       change({ height: 450 })
-      expect(scrollBy).toHaveBeenLastCalledWith(0, 430 - (450 - 60))
-      // keyboard (350) + bar and a gap (60)
-      expect(document.documentElement.style.getPropertyValue('--keyboard-room')).toBe('410px')
+      expect(scrollBy).toHaveBeenLastCalledWith(0, 430 - (450 - 64))
+      // keyboard (350) + bar and a gap (64)
+      expect(document.documentElement.style.getPropertyValue('--keyboard-room')).toBe('414px')
 
       // Moving the cursor to a line that is in the clear scrolls nothing.
       scrollBy.mockClear()
@@ -308,7 +308,7 @@ describe('toolbar on a phone keyboard', () => {
       act(() => {
         editor.commands.setTextSelection(3)
       })
-      expect(scrollBy).toHaveBeenLastCalledWith(0, 50)
+      expect(scrollBy).toHaveBeenLastCalledWith(0, 54)
 
       change({ height: 800 })
       expect(document.documentElement.style.getPropertyValue('--keyboard-room')).toBe('')

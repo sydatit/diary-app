@@ -12,6 +12,7 @@ import { BedtimeChart } from '../components/BedtimeChart'
 import { BedtimeButton } from '../components/BedtimeButton'
 import { useSleep } from '../lib/useSleep'
 import { bedtimeByDate, bedtimeColor, bedtimeLabel } from '../lib/sleep'
+import { MoodFace } from '../components/MoodFace'
 import { EntryCard } from '../components/EntryCard'
 import { Spinner } from '../components/Spinner'
 import { Alert } from '../components/Alert'
@@ -129,7 +130,7 @@ export default function Dashboard() {
           <Stat
             icon={<Smile size={15} />}
             label={t('dash.avgMood')}
-            value={s.avgMood7 == null ? '—' : moodOf(s.avgMood7).emoji}
+            value={s.avgMood7 == null ? '—' : <MoodFace value={s.avgMood7} size={32} />}
             sub={s.avgMood7 == null ? t('common.noEntriesYet') : t(moodOf(s.avgMood7).label)}
           />
           <Stat
@@ -215,7 +216,7 @@ export default function Dashboard() {
 }
 
 /** One figure of the week. `color` is the level's colour, shown as a dot beside the word that names the level. */
-function Stat({ icon, label, value, sub, color }: { icon: ReactNode; label: string; value: string; sub: string; color?: string }) {
+function Stat({ icon, label, value, sub, color }: { icon: ReactNode; label: string; value: ReactNode; sub: string; color?: string }) {
   return (
     <div className="stat">
       <span className="stat-label">

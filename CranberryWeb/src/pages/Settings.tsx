@@ -11,6 +11,7 @@ import { Modal } from '../components/Modal'
 import { Alert } from '../components/Alert'
 import { useToast } from '../components/Toast'
 import { normalizeDate, toISODate } from '../lib/date'
+import { radioKeys } from '../lib/radioKeys'
 import type { DetoxSetup } from '../types'
 import { errorText, useI18n, type LangPref, type TKey } from '../i18n'
 
@@ -80,124 +81,160 @@ export default function Settings() {
         </div>
       </header>
 
-      <section className="card">
-        <div className="profile-row">
-          <span className="avatar lg">{profile.userName[0]?.toUpperCase()}</span>
-          <div className="grow">
-            <strong>{profile.userName}</strong>
-            <p className="muted small">{profile.email}</p>
+      <section className="settings-group" aria-labelledby="set-profile">
+        <h2 id="set-profile" className="settings-group-title">
+          {t('settings.groupProfile')}
+        </h2>
+        <div className="card settings-card">
+          <div className="settings-row profile-row">
+            <span className="avatar lg">{profile.userName[0]?.toUpperCase()}</span>
+            <div className="grow">
+              <strong>{profile.userName}</strong>
+              <p className="muted small">{profile.email}</p>
+            </div>
+            <Button variant="secondary" icon={<LogOut size={16} />} onClick={signOut}>
+              {t('common.signOut')}
+            </Button>
           </div>
-          <Button variant="secondary" icon={<LogOut size={16} />} onClick={signOut}>
-            {t('common.signOut')}
-          </Button>
+          {profile.isAdmin && (
+            // The phone's tab bar has no room for a fifth tab, so admins get in from here.
+            <div className="settings-row">
+              <div className="grow">
+                <h3>{t('admin.title')}</h3>
+                <p className="muted small">{t('admin.settingsHint')}</p>
+              </div>
+              <Link to="/admin" className="btn btn-secondary">
+                <ShieldCheck size={16} />
+                <span>{t('admin.open')}</span>
+              </Link>
+            </div>
+          )}
         </div>
       </section>
 
-      {profile.isAdmin && (
-        // The phone's tab bar has no room for a fifth tab, so admins get in from here.
-        <section className="card appearance">
-          <div className="grow">
-            <h2>{t('admin.title')}</h2>
-            <p className="muted small">{t('admin.settingsHint')}</p>
+      <section className="settings-group" aria-labelledby="set-display">
+        <h2 id="set-display" className="settings-group-title">
+          {t('settings.groupDisplay')}
+        </h2>
+        <div className="card settings-card">
+          <div className="settings-row">
+            <div className="grow">
+              <h3>{t('settings.appearance')}</h3>
+              <p className="muted small">{t('settings.appearanceHint')}</p>
+            </div>
+            <div className="segmented" role="radiogroup" aria-label={t('settings.themeAria')}>
+              {(
+                [
+                  ['system', 'settings.system', Monitor],
+                  ['light', 'settings.light', Sun],
+                  ['dark', 'settings.dark', Moon],
+                ] as [ThemePref, TKey, typeof Sun][]
+              ).map(([v, label, Icon], _i, all) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={pref === v}
+                  tabIndex={pref === v ? 0 : -1}
+                  className={pref === v ? 'active' : ''}
+                  onClick={() => setPref(v)}
+                  onKeyDown={(e) => radioKeys(e, all.findIndex(([x]) => x === pref) + 1, 1, all.length, (n) => setPref(all[n - 1][0]))}
+                >
+                  <Icon size={14} />
+                  {t(label)}
+                </button>
+              ))}
+            </div>
           </div>
-          <Link to="/admin" className="btn btn-secondary">
-            <ShieldCheck size={16} />
-            <span>{t('admin.open')}</span>
-          </Link>
-        </section>
-      )}
-
-      <section className="card appearance">
-        <div className="grow">
-          <h2>{t('settings.appearance')}</h2>
-          <p className="muted small">{t('settings.appearanceHint')}</p>
-        </div>
-        <div className="segmented" role="radiogroup" aria-label={t('settings.themeAria')}>
-          {(
-            [
-              ['system', 'settings.system', Monitor],
-              ['light', 'settings.light', Sun],
-              ['dark', 'settings.dark', Moon],
-            ] as [ThemePref, TKey, typeof Sun][]
-          ).map(([v, label, Icon]) => (
-            <button key={v} type="button" role="radio" aria-checked={pref === v} className={pref === v ? 'active' : ''} onClick={() => setPref(v)}>
-              <Icon size={14} />
-              {t(label)}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="card appearance">
-        <div className="grow">
-          <h2>{t('settings.language')}</h2>
-          <p className="muted small">{t('settings.languageHint')}</p>
-        </div>
-        <div className="segmented" role="radiogroup" aria-label={t('settings.language')}>
-          {(
-            [
-              // Language names stay in their own language so they're findable whatever is selected.
-              ['system', t('settings.auto')],
-              ['en', 'English'],
-              ['vi', 'Tiếng Việt'],
-            ] as [LangPref, string][]
-          ).map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={langPref === v}
-              className={langPref === v ? 'active' : ''}
-              onClick={() => setLangPref(v)}
-              lang={v === 'system' ? undefined : v}
-            >
-              {v === 'system' && <Languages size={14} />}
-              {label}
-            </button>
-          ))}
+          <div className="settings-row">
+            <div className="grow">
+              <h3>{t('settings.language')}</h3>
+              <p className="muted small">{t('settings.languageHint')}</p>
+            </div>
+            <div className="segmented" role="radiogroup" aria-label={t('settings.language')}>
+              {(
+                [
+                  // Language names stay in their own language so they're findable whatever is selected.
+                  ['system', t('settings.auto')],
+                  ['en', 'English'],
+                  ['vi', 'Tiếng Việt'],
+                ] as [LangPref, string][]
+              ).map(([v, label], _i, all) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={langPref === v}
+                  tabIndex={langPref === v ? 0 : -1}
+                  className={langPref === v ? 'active' : ''}
+                  onClick={() => setLangPref(v)}
+                  onKeyDown={(e) => radioKeys(e, all.findIndex(([x]) => x === langPref) + 1, 1, all.length, (n) => setLangPref(all[n - 1][0]))}
+                  lang={v === 'system' ? undefined : v}
+                >
+                  {v === 'system' && <Languages size={14} />}
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
-      <form className="card stack" onSubmit={save}>
-        <div>
-          <h2>{t('settings.detox')}</h2>
+      <section className="settings-group" aria-labelledby="set-detox">
+        <h2 id="set-detox" className="settings-group-title">
+          {t('settings.detox')}
+        </h2>
+        <form className="card stack" onSubmit={save}>
           <p className="muted small">{t('settings.detoxHint')}</p>
-        </div>
-        <Alert>{error}</Alert>
-        <DetoxFields value={setup} onChange={setSetup} />
-        <div className="row end">
-          <Button type="submit" loading={saving}>
-            {t('common.saveChanges')}
-          </Button>
-        </div>
-      </form>
-
-      <section className="card stack">
-        <div>
-          <h2>{t('password.title')}</h2>
-          <p className="muted small">{t('password.hint')}</p>
-        </div>
-        <ChangePasswordForm onDone={() => toast(t('password.changed'))} />
+          <Alert>{error}</Alert>
+          <DetoxFields value={setup} onChange={setSetup} />
+          <div className="row end">
+            <Button type="submit" loading={saving}>
+              {t('common.saveChanges')}
+            </Button>
+          </div>
+        </form>
       </section>
 
-      <section className="card appearance">
-        <div className="grow">
-          <h2>{t('settings.sessionsTitle')}</h2>
-          <p className="muted small">{t('settings.sessionsHint')}</p>
+      <section className="settings-group" aria-labelledby="set-security">
+        <h2 id="set-security" className="settings-group-title">
+          {t('settings.groupSecurity')}
+        </h2>
+        <div className="card settings-card">
+          <div className="settings-row settings-block stack">
+            <div>
+              <h3>{t('password.title')}</h3>
+              <p className="muted small">{t('password.hint')}</p>
+            </div>
+            <ChangePasswordForm onDone={() => toast(t('password.changed'))} />
+          </div>
+          <div className="settings-row">
+            <div className="grow">
+              <h3>{t('settings.sessionsTitle')}</h3>
+              <p className="muted small">{t('settings.sessionsHint')}</p>
+            </div>
+            <Button variant="secondary" icon={<LogOut size={16} />} loading={revoking} onClick={signOutEverywhere}>
+              {t('settings.signOutEverywhere')}
+            </Button>
+          </div>
         </div>
-        <Button variant="secondary" icon={<LogOut size={16} />} loading={revoking} onClick={signOutEverywhere}>
-          {t('settings.signOutEverywhere')}
-        </Button>
       </section>
 
-      <section className="card danger-zone">
-        <div className="grow">
-          <h2>{t('settings.deleteTitle')}</h2>
-          <p className="muted small">{t('settings.deleteHint')}</p>
+      <section className="settings-group" aria-labelledby="set-danger">
+        <h2 id="set-danger" className="settings-group-title">
+          {t('settings.groupDanger')}
+        </h2>
+        <div className="card settings-card danger-zone">
+          <div className="settings-row">
+            <div className="grow">
+              <h3>{t('settings.deleteTitle')}</h3>
+              <p className="muted small">{t('settings.deleteHint')}</p>
+            </div>
+            <Button variant="danger" onClick={() => setConfirmOpen(true)}>
+              {t('settings.deleteTitle')}
+            </Button>
+          </div>
         </div>
-        <Button variant="danger" onClick={() => setConfirmOpen(true)}>
-          {t('settings.deleteTitle')}
-        </Button>
       </section>
 
       <Modal

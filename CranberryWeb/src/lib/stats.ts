@@ -106,12 +106,12 @@ export function sortByDateDesc(journals: Journal[]): Journal[] {
 }
 
 export const MOODS = [
-  { value: 1, emoji: '😞', label: 'mood.1' },
-  { value: 2, emoji: '😕', label: 'mood.2' },
-  { value: 3, emoji: '😐', label: 'mood.3' },
-  { value: 4, emoji: '🙂', label: 'mood.4' },
-  { value: 5, emoji: '😄', label: 'mood.5' },
-] as const satisfies readonly { value: number; emoji: string; label: TKey }[]
+  { value: 1, label: 'mood.1' },
+  { value: 2, label: 'mood.2' },
+  { value: 3, label: 'mood.3' },
+  { value: 4, label: 'mood.4' },
+  { value: 5, label: 'mood.5' },
+] as const satisfies readonly { value: number; label: TKey }[]
 
 export const moodOf = (n: number) => MOODS[Math.min(5, Math.max(1, Math.round(n))) - 1]
 

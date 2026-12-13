@@ -1,5 +1,6 @@
 import { MOODS, moodOf } from '../lib/stats'
 import { useI18n } from '../i18n'
+import { MoodFace } from './MoodFace'
 import { radioKeys } from '../lib/radioKeys'
 
 /** Five faces in a row, with the name of the chosen one beside the label. */
@@ -21,13 +22,11 @@ export function MoodPicker({ value, onChange }: { value: number; onChange: (n: n
             aria-label={t(m.label)}
             title={t(m.label)}
             tabIndex={value === m.value ? 0 : -1}
-            className={`mood ${value === m.value ? 'active' : ''}`}
+            className={`mood mood-${m.value} ${value === m.value ? 'active' : ''}`}
             onClick={() => onChange(m.value)}
             onKeyDown={(e) => radioKeys(e, value, 1, MOODS.length, onChange)}
           >
-            <span className="mood-emoji" aria-hidden="true">
-              {m.emoji}
-            </span>
+            <MoodFace value={m.value} size={30} />
           </button>
         ))}
       </div>
