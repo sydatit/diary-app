@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Autosaver, DEBOUNCE_MS, MIN_GAP_MS, forgetDrafts, resumeDrafts, savesSettled, type SaveState } from './autosave'
-import { drafts } from './drafts'
+import { drafts, fingerprint } from './drafts'
 import { journalsApi } from '../api/journals'
 import { ApiError } from '../api/client'
 import type { Journal, JournalInput } from '../types'
@@ -37,7 +37,7 @@ describe('Autosaver', () => {
   let savers: Autosaver[] = []
   let states: SaveState['kind'][] = []
   const saver = (id: number | null, more: Partial<ConstructorParameters<typeof Autosaver>[0]> = {}) => {
-    const s = new Autosaver({ userId: U, id, onState: (st) => states.push(st.kind), ...more })
+    const s = new Autosaver({ userId: U, id, base: id === null ? undefined : fingerprint(text('')), onState: (st) => states.push(st.kind), ...more })
     savers.push(s)
     return s
   }
@@ -48,6 +48,8 @@ describe('Autosaver', () => {
     vi.resetAllMocks()
     api.update.mockResolvedValue(undefined)
     api.list.mockResolvedValue([])
+    // Unless a test says otherwise, entry 4 on the server is the empty one the tests start from.
+    api.get.mockResolvedValue(stored(4, text('')))
     states = []
   })
   afterEach(async () => {
@@ -394,7 +396,8 @@ describe('Autosaver', () => {
   describe('drafts left by an earlier visit', () => {
     it('are sent when the app starts: an update for an entry, a create for a new one', async () => {
       api.create.mockImplementation(async (_u, input) => stored(9, input))
-      drafts.put(U, 4, { input: text('sửa bài cũ', '2026-12-10'), at: 1 })
+      api.get.mockResolvedValue(stored(4, text('bài cũ', '2026-12-10')))
+      drafts.put(U, 4, { input: text('sửa bài cũ', '2026-12-10'), at: 1, base: fingerprint(text('bài cũ', '2026-12-10')) })
       drafts.put(U, 'new', { input: text('bài mới'), at: 2 })
       drafts.put('someone-else', 5, { input: text('không phải của mình'), at: 3 })
 
@@ -405,6 +408,9 @@ describe('Autosaver', () => {
       expect(api.update).toHaveBeenCalledWith(U, 4, text('sửa bài cũ', '2026-12-10'))
       expect(api.create).toHaveBeenCalledTimes(1)
       expect(api.create).toHaveBeenCalledWith(U, text('bài mới'))
+      // Only the existing entry is looked at first; a new one has nothing on the server to compare with.
+      expect(api.get).toHaveBeenCalledTimes(1)
+      expect(api.get).toHaveBeenCalledWith(U, 4)
       expect(drafts.list(U)).toEqual([])
       expect(drafts.get('someone-else', 5)).not.toBeNull()
       drafts.clear('someone-else')
@@ -412,7 +418,7 @@ describe('Autosaver', () => {
 
     it('signing out forgets them and stops what was still being retried', async () => {
       api.update.mockRejectedValue(offline())
-      drafts.put(U, 4, { input: text('a'), at: 1 })
+      drafts.put(U, 4, { input: text('a'), at: 1, base: fingerprint(text('')) })
       resumeDrafts(U)
       await pass(0)
       expect(api.update).toHaveBeenCalledTimes(1)
@@ -421,6 +427,165 @@ describe('Autosaver', () => {
       expect(drafts.list(U)).toEqual([])
       await pass(120_000)
       expect(api.update).toHaveBeenCalledTimes(1)
+    })
+  })
+  describe('an entry changed on another device', () => {
+    const mine = text('viết trên máy này', '2026-12-10')
+    const original = text('bản gốc', '2026-12-10')
+    const theirs = stored(4, text('sửa ở máy khác', '2026-12-10'))
+
+    it('the fingerprint is the same for what is sent and for what the server then returns', () => {
+      const sent = { ...text('  có khoảng trắng \n'), gratitude: '' }
+      const back = { ...stored(1, sent), dayReflection: 'có khoảng trắng', gratitude: null }
+      expect(fingerprint(back)).toBe(fingerprint(sent))
+      expect(fingerprint({ ...sent, mood: 4 })).not.toBe(fingerprint(sent))
+      expect(fingerprint({ ...sent, win: 'x' })).not.toBe(fingerprint(sent))
+      expect(fingerprint({ ...sent, textFormat: 'plain' })).not.toBe(fingerprint(sent))
+    })
+
+    it('every draft carries the fingerprint of the entry it started from', async () => {
+      const s = saver(4, { base: fingerprint(original), acked: original })
+      s.set(mine)
+      expect(drafts.get(U, 4)?.base).toBe(fingerprint(original))
+
+      // Once sent, what is written next starts from that.
+      await pass(DEBOUNCE_MS)
+      s.set(text('viết tiếp', '2026-12-10'))
+      expect(drafts.get(U, 4)?.base).toBe(fingerprint(mine))
+    })
+
+    it('an old draft is sent when the server still has the entry it started from', async () => {
+      api.get.mockResolvedValue(stored(4, original))
+      drafts.put(U, 4, { input: mine, at: 1, base: fingerprint(original) })
+      const onConflict = vi.fn()
+      resumeDrafts(U, onConflict)
+      await pass(0)
+      expect(api.get).toHaveBeenCalledWith(U, 4)
+      expect(api.update).toHaveBeenCalledWith(U, 4, mine)
+      expect(onConflict).not.toHaveBeenCalled()
+      expect(drafts.list(U)).toEqual([])
+    })
+
+    it('an old draft is NOT sent over an entry that was changed meanwhile: it stays here, and the entry is pointed out', async () => {
+      api.get.mockResolvedValue(theirs)
+      drafts.put(U, 4, { input: mine, at: 1, base: fingerprint(original) })
+      const onConflict = vi.fn()
+      resumeDrafts(U, onConflict)
+      await pass(120_000)
+      expect(api.update).not.toHaveBeenCalled()
+      expect(onConflict).toHaveBeenCalledTimes(1)
+      expect(onConflict).toHaveBeenCalledWith(4)
+      expect(drafts.get(U, 4)).toMatchObject({ input: mine, base: fingerprint(original) })
+    })
+
+    it('a draft whose origin is unknown is not sent over a different entry either', async () => {
+      api.get.mockResolvedValue(theirs)
+      drafts.put(U, 4, { input: mine, at: 1 })
+      resumeDrafts(U)
+      await pass(0)
+      expect(api.update).not.toHaveBeenCalled()
+      expect(drafts.get(U, 4)).not.toBeNull()
+    })
+
+    it('is no conflict when the server already has exactly what the draft says', async () => {
+      api.get.mockResolvedValue(stored(4, mine))
+      drafts.put(U, 4, { input: mine, at: 1, base: fingerprint(original) })
+      const onConflict = vi.fn()
+      resumeDrafts(U, onConflict)
+      await pass(0)
+      expect(onConflict).not.toHaveBeenCalled()
+      expect(drafts.list(U)).toEqual([])
+    })
+
+    it('reports the conflict with the server version, sends nothing while it is open, and keeps what is typed meanwhile', async () => {
+      api.get.mockResolvedValue(theirs)
+      const s = saver(4, { base: fingerprint(original), verify: true })
+      s.set(mine, true)
+      await pass(0)
+      expect(s.state).toEqual({ kind: 'conflict', server: theirs })
+
+      s.set(text('viết trên máy này, thêm', '2026-12-10'), true)
+      await s.flush()
+      await pass(120_000)
+      expect(api.update).not.toHaveBeenCalled()
+      expect(s.state.kind).toBe('conflict')
+      expect(drafts.get(U, 4)?.input).toEqual(text('viết trên máy này, thêm', '2026-12-10'))
+    })
+
+    it('"use this device": the draft is sent over the server version', async () => {
+      api.get.mockResolvedValue(theirs)
+      const s = saver(4, { base: fingerprint(original), verify: true })
+      s.set(mine, true)
+      await pass(0)
+      s.resolve('local')
+      await pass(MIN_GAP_MS)
+      expect(api.update).toHaveBeenCalledTimes(1)
+      expect(api.update).toHaveBeenCalledWith(U, 4, mine)
+      expect(s.state.kind).toBe('saved')
+      expect(drafts.list(U)).toEqual([])
+    })
+
+    it('"keep the server": nothing is sent and the draft is forgotten', async () => {
+      api.get.mockResolvedValue(theirs)
+      const s = saver(4, { base: fingerprint(original), verify: true })
+      s.set(mine, true)
+      await pass(0)
+      s.resolve('server')
+      s.set(mine, true)
+      await pass(120_000)
+      expect(api.update).not.toHaveBeenCalled()
+      expect(drafts.list(U)).toEqual([])
+    })
+
+    it('after a spell without a connection the entry is looked at again before writing', async () => {
+      api.update.mockRejectedValueOnce(offline())
+      const s = saver(4, { base: fingerprint(original), acked: original })
+      s.set(mine, true)
+      await pass(0)
+      expect(s.state.kind).toBe('offline')
+      expect(api.get).not.toHaveBeenCalled()
+
+      // Meanwhile it was changed on another device.
+      api.get.mockResolvedValue(theirs)
+      await pass(2000)
+      expect(api.update).toHaveBeenCalledTimes(1)
+      expect(s.state.kind).toBe('conflict')
+    })
+
+    it("this device's own request that arrived without its answer is not mistaken for another device", async () => {
+      // The PUT reached the server; the answer was lost.
+      api.update.mockRejectedValueOnce(offline())
+      const s = saver(4, { base: fingerprint(original), acked: original })
+      s.set(mine, true)
+      await pass(0)
+      api.get.mockResolvedValue(stored(4, mine))
+      const more = text('viết trên máy này, rồi viết tiếp', '2026-12-10')
+      s.set(more, true)
+      await pass(2000)
+      expect(s.state.kind).toBe('saved')
+      expect(api.update).toHaveBeenLastCalledWith(U, 4, more)
+
+      // The same after the app was closed in between: the draft remembers what was sent.
+      api.update.mockRejectedValueOnce(offline())
+      s.set(text('lần ba', '2026-12-10'), true)
+      await pass(MIN_GAP_MS)
+      expect(drafts.get(U, 4)?.sent).toEqual([fingerprint(text('lần ba', '2026-12-10'))])
+    })
+
+    it('a lost create is only continued in an entry that holds what it sent', async () => {
+      api.create.mockRejectedValueOnce(offline())
+      const onClash = vi.fn()
+      const s = saver(null, { onClash })
+      s.set(text('của máy này'), true)
+      await pass(0)
+      // The entry on that date was written on another device, not by the lost request.
+      api.list.mockResolvedValue([stored(9, text('của máy khác'))])
+      await pass(2000)
+      expect(api.update).not.toHaveBeenCalled()
+      expect(api.create).toHaveBeenCalledTimes(1)
+      expect(s.state.kind).toBe('clash')
+      expect(onClash).toHaveBeenCalled()
+      expect(drafts.get(U, 'new')?.input).toEqual(text('của máy này'))
     })
   })
 })

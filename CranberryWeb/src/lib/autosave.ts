@@ -1,8 +1,8 @@
 import { ApiError } from '../api/client'
 import { journalsApi } from '../api/journals'
-import { drafts, type DraftSlot } from './drafts'
+import { drafts, fingerprint, type DraftSlot } from './drafts'
 import { findByDate } from './stats'
-import type { JournalInput } from '../types'
+import type { Journal, JournalInput } from '../types'
 
 /**
  * Saving an entry without a Save button.
@@ -22,6 +22,11 @@ export type SaveState =
   | { kind: 'offline' }
   /** A new entry whose date already has an entry. */
   | { kind: 'clash' }
+  /**
+   * The entry was changed on another device since this writing started from it. Nothing is sent, and what
+   * was written here stays on this device, until `resolve()` says which of the two to keep.
+   */
+  | { kind: 'conflict'; server: Journal }
   /** The server (or `check`) said no to this text; nothing is sent until it changes. */
   | { kind: 'error'; error: unknown }
 
@@ -37,6 +42,15 @@ interface Options {
   id: number | null
   /** The server's copy as far as this device knows; a form equal to it is not sent. */
   acked?: JournalInput | null
+  /** Fingerprint of the entry as the server had it when this writing started from it (see `Draft.base`). */
+  base?: string
+  /** See `Draft.sent`. */
+  sent?: string[]
+  /**
+   * What is about to be sent was written earlier (a draft found on this device): read the server's entry
+   * first, and do not write over it if it is no longer the one the draft started from.
+   */
+  verify?: boolean
   /** Why this input must not be sent (a text too long), or null. */
   check?: (input: JournalInput) => unknown
   /** New entries only: whether another entry already has this date. */
@@ -64,8 +78,12 @@ export class Autosaver {
   private acked: string | null
   /** What the server said no to: not sent again as it is. */
   private refused: string | null = null
-  /** See `Draft.tried`. */
+  /** See `Draft.tried` and `Draft.base`. */
   private tried: string | undefined
+  private base: string | undefined
+  private sent: string[]
+  private verify: boolean
+  private conflict: Journal | null = null
   private timer: number | undefined
   private flight: Promise<void> | null = null
   /** The last request of the saver this one took over from. */
@@ -82,12 +100,22 @@ export class Autosaver {
     this.o = options
     this.id = options.id
     this.acked = options.acked ? JSON.stringify(options.acked) : null
-    if (this.id === null) this.tried = drafts.get(options.userId, 'new')?.tried
+    this.base = options.base
+    this.sent = options.sent ?? []
+    this.verify = !!options.verify
+    if (this.id === null) {
+      const kept = drafts.get(options.userId, 'new')
+      this.tried = kept?.tried
+      this.base = kept?.tried ? kept.base : undefined
+    }
     const prev = live.get(liveKey(options.userId, this.slot))
     if (prev) {
       // The same entry was left while a save was still under way. Let that request end first, and
       // carry on from where it got to: above all, the entry it may just have created.
       this.before = prev.stop().then(() => {
+        // What it sent last is what the server has now.
+        if (prev.base !== undefined) this.base = prev.base
+        this.sent = prev.sent
         if (this.id !== null) return
         this.tried = prev.tried
         if (prev.id !== null) this.adopt(prev.id)
@@ -122,7 +150,7 @@ export class Autosaver {
       this.pending = input
       this.pendingJson = json
       if (json === this.acked) drafts.remove(userId, this.slot)
-      else drafts.put(userId, this.slot, { input, at: Date.now(), tried: this.tried })
+      else this.keep(input)
     }
     const verdict = this.verdict()
     if (verdict) {
@@ -146,6 +174,26 @@ export class Autosaver {
     this.urgent = urgent
     await this.start()
     this.urgent = false
+  }
+
+  /**
+   * The answer to a conflict. 'local': what was written here goes to the server, over the other device's
+   * version. 'server': the server's version stays, and what was written here is forgotten (and this saver ends).
+   */
+  resolve(keep: 'local' | 'server') {
+    const theirs = this.conflict
+    if (!theirs) return
+    if (keep === 'server') {
+      this.discard()
+      return
+    }
+    this.conflict = null
+    this.base = fingerprint(theirs)
+    this.sent = []
+    this.verify = false
+    if (this.pending) this.keep(this.pending)
+    this.show({ kind: 'saving' })
+    this.schedule(0)
   }
 
   /** No requests until `resume()`. Resolves once the one under way has ended. */
@@ -195,6 +243,11 @@ export class Autosaver {
     if (this.state.kind === 'offline') this.schedule(0)
   }
 
+  /** Write what is waiting to this device. */
+  private keep(input: JournalInput) {
+    drafts.put(this.o.userId, this.slot, { input, at: Date.now(), tried: this.tried, base: this.base, ...(this.sent.length ? { sent: this.sent } : {}) })
+  }
+
   private show(state: SaveState) {
     this.state = state
     this.o.onState?.(state)
@@ -204,6 +257,7 @@ export class Autosaver {
   private verdict(): SaveState | null {
     const input = this.pending
     if (!input) return this.state
+    if (this.conflict) return { kind: 'conflict', server: this.conflict }
     if (this.pendingJson === this.acked) return this.savedAt ? { kind: 'saved', at: this.savedAt } : { kind: 'idle' }
     const problem = this.o.check?.(input)
     if (problem) return { kind: 'error', error: problem }
@@ -245,9 +299,24 @@ export class Autosaver {
         await this.before
         this.before = null
       }
-      if (this.id === null) await this.create(input, keepalive)
-      else if (keepalive) await journalsApi.update(userId, this.id, input, true)
-      else await journalsApi.update(userId, this.id, input)
+      if (this.id === null) {
+        await this.create(input, keepalive)
+      } else {
+        if (this.verify) {
+          const theirs = await journalsApi.get(userId, this.id)
+          const now = fingerprint(theirs)
+          if (now !== this.base && now !== fingerprint(input) && !this.sent.includes(now)) {
+            // Changed on another device since this was written. Not ours to overwrite: ask.
+            this.conflict = theirs
+            this.show({ kind: 'conflict', server: theirs })
+            if (this.released) void this.stop()
+            return
+          }
+          this.verify = false
+        }
+        if (keepalive) await journalsApi.update(userId, this.id, input, true)
+        else await journalsApi.update(userId, this.id, input)
+      }
     } catch (e) {
       this.failed(e, json)
       return
@@ -256,8 +325,12 @@ export class Autosaver {
     this.refused = null
     this.failures = 0
     this.savedAt = Date.now()
+    this.base = fingerprint(input)
+    this.sent = []
     const kept = drafts.get(userId, this.slot)
     if (kept && JSON.stringify(kept.input) === json) drafts.remove(userId, this.slot)
+    // What was written meanwhile now starts from what the server just took.
+    else if (kept) drafts.put(userId, this.slot, { input: kept.input, at: kept.at, base: this.base })
     if (this.pendingJson !== json) {
       // More was written while this was on its way.
       this.schedule(0)
@@ -272,13 +345,18 @@ export class Autosaver {
     if (this.tried) {
       // An earlier request may have created the entry without its answer reaching us: never a second one.
       const twin = findByDate(await journalsApi.list(userId), this.tried)
+      if (twin && fingerprint(twin) !== this.base) {
+        // An entry on that date, but not the one that request carried: someone else's writing, left alone.
+        this.markTried(undefined)
+        throw new ApiError(409, 'An entry for this date already exists.', { code: 'DuplicateDate' })
+      }
       if (twin) {
         this.adopt(twin.journalId)
         await journalsApi.update(userId, twin.journalId, input)
         return
       }
     }
-    this.markTried(input.date)
+    this.markTried(input.date, fingerprint(input))
     let made
     try {
       made = keepalive ? await journalsApi.create(userId, input, true) : await journalsApi.create(userId, input)
@@ -289,10 +367,11 @@ export class Autosaver {
     this.adopt(made.journalId)
   }
 
-  private markTried(date: string | undefined) {
+  private markTried(date: string | undefined, carrying?: string) {
     this.tried = date
+    this.base = carrying
     const kept = drafts.get(this.o.userId, 'new')
-    if (kept) drafts.put(this.o.userId, 'new', { input: kept.input, at: kept.at, tried: date })
+    if (kept) drafts.put(this.o.userId, 'new', { input: kept.input, at: kept.at, tried: date, base: carrying })
   }
 
   /** The entry exists on the server under this id: from here on it is only updated. */
@@ -300,7 +379,7 @@ export class Autosaver {
     const { userId } = this.o
     const kept = drafts.get(userId, 'new')
     if (kept) {
-      drafts.put(userId, id, { input: kept.input, at: kept.at })
+      drafts.put(userId, id, { input: kept.input, at: kept.at, base: this.base })
       drafts.remove(userId, 'new')
     }
     if (live.get(liveKey(userId, 'new')) === this) live.delete(liveKey(userId, 'new'))
@@ -312,6 +391,14 @@ export class Autosaver {
 
   private failed(e: unknown, json: string) {
     if (!answeredNo(e)) {
+      if (this.id !== null) {
+        // The request may have arrived all the same; and by the time the connection is back the entry may
+        // have been changed elsewhere. So the next attempt looks at the server's entry before writing.
+        const carried = fingerprint(JSON.parse(json) as JournalInput)
+        if (!this.sent.includes(carried)) this.sent = [...this.sent.slice(-4), carried]
+        this.verify = true
+        if (this.pending && this.pendingJson !== this.acked) this.keep(this.pending)
+      }
       this.show({ kind: 'offline' })
       this.schedule(RETRY_MS[Math.min(this.failures, RETRY_MS.length - 1)])
       this.failures++
@@ -345,12 +432,23 @@ export async function savesSettled(userId: string): Promise<void> {
 
 /**
  * Send what an earlier visit left on this device (written offline, or the app was closed mid-save).
- * Drafts that an open editor is looking after are left to it.
+ * Drafts that an open editor is looking after are left to it. A draft of an entry that was changed on
+ * another device meanwhile is not sent: `onConflict` is told which entry, so that it can be opened.
  */
-export function resumeDrafts(userId: string) {
+export function resumeDrafts(userId: string, onConflict?: (id: number) => void) {
   for (const { slot, draft } of drafts.list(userId)) {
     if (live.has(liveKey(userId, slot))) continue
-    const saver = new Autosaver({ userId, id: slot === 'new' ? null : slot })
+    const saver = new Autosaver({
+      userId,
+      id: slot === 'new' ? null : slot,
+      base: draft.base,
+      sent: draft.sent,
+      verify: true,
+      // Changed on another device meanwhile: the draft stays here, and its owner decides in the editor.
+      onState: (state) => {
+        if (state.kind === 'conflict' && slot !== 'new') onConflict?.(slot)
+      },
+    })
     saver.set(draft.input, true)
     saver.release()
   }

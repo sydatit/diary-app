@@ -19,7 +19,7 @@ export function saveStatusText(state: SaveState, t: TFunc, fmt: Fmt): string | n
   }
 }
 
-const ICONS = { saving: CloudUpload, saved: Check, offline: CloudOff, clash: CloudAlert, error: CloudAlert }
+const ICONS = { saving: CloudUpload, saved: Check, offline: CloudOff, clash: CloudAlert, error: CloudAlert, conflict: CloudAlert }
 
 /**
  * The quiet line that replaces the Save button: "Saving…", "Saved at 14:05", "Not saved — …".

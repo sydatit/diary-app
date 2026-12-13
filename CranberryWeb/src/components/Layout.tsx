@@ -1,5 +1,5 @@
-import { useEffect, type MouseEvent } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, type MouseEvent } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { BookOpen, Home, LogOut, PenLine, Settings, ShieldCheck } from 'lucide-react'
 import { Brand } from './Brand'
 import { ThemeToggle } from './ThemeToggle'
@@ -29,9 +29,19 @@ export function Layout() {
   }, [])
 
   // What an earlier visit wrote and could not save (no network, app closed) goes to the server now.
+  // Except an entry that was changed on another device meanwhile: that one is opened instead, where the
+  // user is asked which version to keep. Not if they are already writing something.
+  const path = useRef('')
+  path.current = useLocation().pathname
   useEffect(() => {
-    if (userId) resumeDrafts(userId)
-  }, [userId])
+    if (!userId) return
+    let asked = false
+    resumeDrafts(userId, (id) => {
+      if (asked || /^\/journal\/./.test(path.current)) return
+      asked = true
+      navigate(`/journal/${id}`)
+    })
+  }, [userId, navigate])
 
   // Moves the focus into the page without touching the address (a "#main" there would be read as a route).
   const skipToMain = (e: MouseEvent) => {

@@ -7,7 +7,7 @@ import EntryEditor from './EntryEditor'
 import { journalsApi } from '../api/journals'
 import { usersApi } from '../api/users'
 import { toISODate } from '../lib/date'
-import { drafts } from '../lib/drafts'
+import { drafts, fingerprint } from '../lib/drafts'
 import { forgetDrafts } from '../lib/autosave'
 import { ApiError } from '../api/client'
 import { renderApp, signedIn } from '../test/render'
@@ -340,7 +340,8 @@ describe('EntryEditor', () => {
     })
 
     it("brings back unsaved changes to an existing entry instead of the server's older copy", async () => {
-      drafts.put('u1', 3, { input: draftOf('bản mới hơn', { date: '2026-11-10' }), at: 1 })
+      const server = { ...entry(3, '2026-11-10'), textFormat: 'md' as const, dayReflection: 'bản cũ trên máy chủ' }
+      drafts.put('u1', 3, { input: draftOf('bản mới hơn', { date: '2026-11-10' }), at: 1, base: fingerprint(server) })
       const day = await openExisting({ dayReflection: 'bản cũ trên máy chủ' })
       expect(day).toHaveTextContent('bản mới hơn')
       await waitFor(() => expect(journals.update).toHaveBeenCalledTimes(1))
@@ -359,13 +360,83 @@ describe('EntryEditor', () => {
     })
 
     it('carries on in the entry that a lost create request made, instead of making another', async () => {
-      drafts.put('u1', 'new', { input: draftOf('đã gửi, chưa nhận trả lời'), at: 1, tried: toISODate() })
-      journals.list.mockResolvedValue([entry(7, toISODate())])
+      // The request carried the first words; more was written before the app was closed.
+      const carried = draftOf('đã gửi')
+      const made = { ...entry(7, toISODate()), ...carried }
+      drafts.put('u1', 'new', { input: draftOf('đã gửi, chưa nhận trả lời'), at: 1, tried: toISODate(), base: fingerprint(carried) })
+      journals.list.mockResolvedValue([made])
+      journals.get.mockResolvedValue(made)
       renderApp(<EntryEditor />, { route: '/journal/new', path: '/journal/new', extraRoutes: <Route path="/journal/:id" element={<EntryEditor />} /> })
       await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/journal/7'))
       expect(await box('How was today?')).toHaveTextContent('đã gửi, chưa nhận trả lời')
       await waitFor(() => expect(journals.update).toHaveBeenCalledWith('u1', 7, expect.objectContaining({ dayReflection: 'đã gửi, chưa nhận trả lời' })))
       expect(journals.create).not.toHaveBeenCalled()
+    })
+
+    describe('when the entry was changed on another device meanwhile', () => {
+      const original = { ...entry(3, '2026-11-10'), textFormat: 'md' as const, dayReflection: 'bản gốc' }
+      const theirs = { ...original, dayReflection: 'sửa ở **máy khác**', win: 'thêm ở máy khác' }
+      async function openConflict() {
+        drafts.put('u1', 3, { input: draftOf('viết trên máy này', { date: '2026-11-10' }), at: 1, base: fingerprint(original) })
+        journals.get.mockResolvedValue(theirs)
+        renderApp(<EntryEditor />, { route: '/journal/3', path: '/journal/:id', extraRoutes: journalRoute })
+        const day = await box('How was today?')
+        await screen.findByText('This reflection was changed on another device')
+        return day
+      }
+
+      it('writes nothing over it: says so, shows both, and waits for a choice', async () => {
+        const day = await openConflict()
+        expect(day).toHaveTextContent('viết trên máy này')
+        // The other version can be read before choosing (as words, not Markdown marks).
+        expect(screen.getByText(/sửa ở máy khác/)).toHaveTextContent('sửa ở máy khác thêm ở máy khác')
+        expect(screen.getByTestId('save-status')).toHaveTextContent('Not saved')
+        expect(journals.update).not.toHaveBeenCalled()
+
+        // Typing on, and "Done", change nothing about that.
+        type(day, ' thêm')
+        await done()
+        expect(screen.getByTestId('location')).toHaveTextContent('/journal/3')
+        expect(journals.update).not.toHaveBeenCalled()
+        expect(drafts.get('u1', 3)?.input.dayReflection).toBe('viết trên máy này thêm')
+      })
+
+      it('"Keep the server version" shows that version and forgets the draft', async () => {
+        await openConflict()
+        await act(async () => screen.getByRole('button', { name: 'Keep the server version' }).click())
+        const day = await box('How was today?')
+        await waitFor(() => expect(day).toHaveTextContent('sửa ở máy khác'))
+        expect(screen.queryByText('This reflection was changed on another device')).not.toBeInTheDocument()
+        expect(journals.update).not.toHaveBeenCalled()
+        expect(drafts.list('u1')).toEqual([])
+
+        // And writing carries on from there as usual.
+        type(day, '!')
+        await done()
+        expect(journals.update).toHaveBeenCalledTimes(1)
+        expect(sent(journals.update.mock.calls[0])).toMatchObject({ dayReflection: 'sửa ở **máy khác!**', win: 'thêm ở máy khác' })
+      })
+
+      it('"Use the version on this device" sends the draft', async () => {
+        await openConflict()
+        await act(async () => screen.getByRole('button', { name: 'Use the version on this device' }).click())
+        await waitFor(() => expect(journals.update).toHaveBeenCalledTimes(1))
+        expect(journals.update).toHaveBeenCalledWith('u1', 3, expect.objectContaining({ dayReflection: 'viết trên máy này', win: '' }))
+        await waitFor(() => expect(screen.queryByText('This reflection was changed on another device')).not.toBeInTheDocument())
+        await waitFor(() => expect(drafts.list('u1')).toEqual([]))
+      })
+    })
+
+    it('does not take over an entry on that date that the lost request did not make', async () => {
+      drafts.put('u1', 'new', { input: draftOf('của máy này'), at: 1, tried: toISODate(), base: fingerprint(draftOf('của máy này')) })
+      journals.list.mockResolvedValue([{ ...entry(7, toISODate()), dayReflection: 'của máy khác' }])
+      renderApp(<EntryEditor />, { route: '/journal/new', path: '/journal/new', extraRoutes: <Route path="/journal/:id" element={<p>editing</p>} /> })
+      expect(await box('How was today?')).toHaveTextContent('của máy này')
+      expect(screen.getByTestId('location')).toHaveTextContent('/journal/new')
+      expect(screen.getByRole('link', { name: 'Open it' })).toHaveAttribute('href', '/journal/7')
+      expect(journals.update).not.toHaveBeenCalled()
+      expect(journals.create).not.toHaveBeenCalled()
+      expect(drafts.get('u1', 'new')?.input.dayReflection).toBe('của máy này')
     })
 
     it('keeps a draft from someone else on the same device out of sight', async () => {

@@ -21,8 +21,8 @@ import { normalizeDate, parseDate, toISODate } from '../lib/date'
 import { errorText, useI18n, type TKey } from '../i18n'
 import { findByDate } from '../lib/stats'
 import { Autosaver, type SaveState } from '../lib/autosave'
-import { drafts } from '../lib/drafts'
-import type { TextField } from '../lib/entryText'
+import { drafts, fingerprint } from '../lib/drafts'
+import { plainText, type TextField } from '../lib/entryText'
 import type { Journal, JournalInput, TextFormat } from '../types'
 
 // `maxLength` is what the API accepts for the stored Markdown (marks and escapes included).
@@ -64,7 +64,9 @@ export default function EntryEditor() {
   const [loaded, setLoaded] = useState<Loaded>(NO_TEXT)
   const [existing, setExisting] = useState<Journal[]>([])
   // Which entry the form on screen belongs to. Until it is the one in the address, nothing is shown or saved.
-  const route = `${userId}/${id ?? 'new'}`
+  // `reloads` goes up when the form has to be read from the server afresh (the server's version was kept in a conflict).
+  const [reloads, setReloads] = useState(0)
+  const route = `${userId}/${id ?? 'new'}/${reloads}`
   const [ready, setReady] = useState<string | null>(null)
   const loading = ready !== route
   // An existing entry that could not be read: no form, or saving would write an empty one over it.
@@ -89,6 +91,8 @@ export default function EntryEditor() {
   const saver = useRef<Autosaver | null>(null)
   /** The form came from a draft kept on this device: it goes to the server as soon as the page is up. */
   const restored = useRef(false)
+  /** The server's entry this writing started from, as a fingerprint (and what was sent since without an answer). */
+  const startedFrom = useRef<{ base?: string; sent?: string[] }>({})
   /** A text was really changed. Until then an entry stored as plain text is sent back as it was, never as Markdown. */
   const textDirty = useRef(false)
   /** Mood, urge or stress was set by hand: a new entry with only that is worth creating. */
@@ -140,10 +144,12 @@ export default function EntryEditor() {
     // What was written here and never reached the server comes first: it is newer than the server's copy.
     // Read before asking the server anything, so that a save still under way cannot slip in between.
     const draft = drafts.get(userId, isNew ? 'new' : Number(id))
+    startedFrom.current = {}
     if (draft) {
       open(draft.input)
       restored.current = true
       checkedIn.current = true
+      startedFrom.current = { base: draft.base, sent: draft.sent }
     } else if (isNew) {
       setForm({ ...EMPTY, date: toISODate() })
       setLoaded(NO_TEXT)
@@ -156,13 +162,16 @@ export default function EntryEditor() {
           if (cancelled) return
           if (draft) {
             // A create request that got no answer may have made the entry all the same: carry on in that one.
+            // Only if that entry holds what the request carried; otherwise it is someone else's writing on
+            // the same date, and the draft stays a new entry (shown with the notice that the date is taken).
             const twin = draft.tried ? findByDate(list, draft.tried) : undefined
-            if (twin) {
-              drafts.put(userId, twin.journalId, { input: draft.input, at: draft.at })
+            if (twin && fingerprint(twin) === draft.base) {
+              drafts.put(userId, twin.journalId, { input: draft.input, at: draft.at, base: draft.base })
               drafts.remove(userId, 'new')
               navigate(`/journal/${twin.journalId}`, { replace: true })
               return
             }
+            if (twin) drafts.put(userId, 'new', { input: draft.input, at: draft.at })
           } else {
             // One reflection per day: if today's already exists, open it instead.
             const today = findByDate(list, toISODate())
@@ -187,7 +196,9 @@ export default function EntryEditor() {
     journalsApi
       .get(userId, Number(id))
       .then((j) => {
-        if (!cancelled) open(j)
+        if (cancelled) return
+        open(j)
+        startedFrom.current = { base: fingerprint(j) }
       })
       .catch((e) => {
         if (cancelled) return
@@ -273,6 +284,10 @@ export default function EntryEditor() {
       id: isNew ? null : Number(id),
       // What the server has is what the form shows, unless the form came from a draft.
       acked: !isNew && !restored.current ? read() : null,
+      // A draft of an existing entry was written earlier, maybe days ago: before it is sent, the saver checks
+      // that the server's entry is still the one it started from, and reports a conflict if it is not.
+      ...startedFrom.current,
+      verify: !isNew && restored.current,
       check: (input) => {
         const long = PROMPTS.find(({ field, maxLength }) => (input[field]?.length ?? 0) > maxLength)
         return long ? new Error(tRef.current('editor.tooLong', { field: tRef.current(long.label) })) : null
@@ -379,12 +394,22 @@ export default function EntryEditor() {
     capture(true)
     const s = saver.current
     await Promise.race([s?.flush(), new Promise((r) => window.setTimeout(r, LEAVE_WAIT_MS))])
-    if (to !== -1 && (s?.state.kind === 'error' || s?.state.kind === 'clash')) {
+    if (to !== -1 && (s?.state.kind === 'error' || s?.state.kind === 'clash' || s?.state.kind === 'conflict')) {
       setLeaving(false)
       return
     }
     if (to === -1) navigate(-1)
     else navigate(to)
+  }
+
+  /** The entry was changed on another device: the user says which version stays. */
+  function keepServerVersion() {
+    // Forgets what was written here, then reads the entry from the server again.
+    saver.current?.resolve('server')
+    setReloads((n) => n + 1)
+  }
+  function keepLocalVersion() {
+    saver.current?.resolve('local')
   }
 
   async function remove() {
@@ -457,6 +482,29 @@ export default function EntryEditor() {
             </p>
           )}
         </section>
+
+        {status.kind === 'conflict' && (
+          <section className="conflict" role="alert">
+            <p className="conflict-title">{t('editor.conflict.title')}</p>
+            <p>{t('editor.conflict.text')}</p>
+            <details>
+              <summary>{t('editor.conflict.peek')}</summary>
+              <div className="conflict-theirs">
+                {PROMPTS.map(({ field }) => plainText(status.server, field))
+                  .filter(Boolean)
+                  .join('\n\n') || t('editor.conflict.empty')}
+              </div>
+            </details>
+            <div className="row">
+              <Button type="button" variant="secondary" onClick={keepServerVersion}>
+                {t('editor.conflict.keepServer')}
+              </Button>
+              <Button type="button" onClick={keepLocalVersion}>
+                {t('editor.conflict.keepLocal')}
+              </Button>
+            </div>
+          </section>
+        )}
 
         {/* One sheet of paper: the four questions are its headings, each with its own text under it. */}
         <section className="sheet">

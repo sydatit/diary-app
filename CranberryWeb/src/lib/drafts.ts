@@ -1,4 +1,4 @@
-import type { JournalInput } from '../types'
+import type { Journal, JournalInput } from '../types'
 
 /**
  * What was written but has not reached the server yet, kept on this device per user and per entry,
@@ -18,6 +18,51 @@ export interface Draft {
    * on the server by now, so the next attempt looks for it there before creating another.
    */
   tried?: string
+  /**
+   * Fingerprint of the entry as the server had it when this writing started from it (or as this device last
+   * sent it). Before an old draft is sent, the server's entry is read again: a different fingerprint means
+   * it was changed on another device meanwhile, and the draft must not be written over it unasked.
+   * For 'new' with `tried`: the fingerprint of what that create request carried.
+   */
+  base?: string
+  /**
+   * Fingerprints of what this device sent for the entry without getting an answer: the server may hold one
+   * of them instead of `base`, and that is still this device's own writing, not another device's.
+   */
+  sent?: string[]
+}
+
+type Content = Pick<Journal, 'date' | 'mood' | 'urgeLevel' | 'stressLevel' | 'pickups' | 'dayReflection' | 'gratitude' | 'win' | 'improvement' | 'textFormat'>
+
+/**
+ * A short hash of everything an entry holds: the check-in, the four texts and how they are written.
+ * The same for what is sent and for what the server then returns (it trims the texts and stores '' or null alike).
+ */
+export function fingerprint(entry: Content): string {
+  const text = (s: string | null | undefined) => (s ?? '').trim()
+  const canon = JSON.stringify([
+    entry.date,
+    entry.mood,
+    entry.urgeLevel,
+    entry.stressLevel ?? null,
+    entry.pickups ?? 0,
+    text(entry.dayReflection),
+    text(entry.gratitude),
+    text(entry.win),
+    text(entry.improvement),
+    entry.textFormat === 'md' ? 'md' : 'plain',
+  ])
+  // cyrb53: 53 bits, plenty to tell two versions of one entry apart, and no async crypto in the save path.
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (let i = 0; i < canon.length; i++) {
+    const c = canon.charCodeAt(i)
+    h1 = Math.imul(h1 ^ c, 2654435761)
+    h2 = Math.imul(h2 ^ c, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36)
 }
 
 const PREFIX = 'unplug.draft.'
