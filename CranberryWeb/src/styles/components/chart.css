@@ -6,14 +6,11 @@
   overflow: visible;
 }
 .chart-grid {
-  stroke: var(--border);
+  stroke: var(--chart-grid);
   stroke-dasharray: 3 4;
 }
 .chart-axis {
-  stroke: var(--border-strong);
-}
-.chart-bar {
-  opacity: 0.85;
+  stroke: var(--chart-axis);
 }
 .chart-mood {
   font-size: 15px;
@@ -23,14 +20,14 @@
 }
 .chart-line {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--chart-line);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .chart-dot {
   fill: var(--surface);
-  stroke: var(--accent);
+  stroke: var(--chart-line);
   stroke-width: 2;
 }
 .chart-label {
@@ -50,7 +47,7 @@
   margin: 0 0 10px;
 }
 .chart-line-soft {
-  stroke: var(--border-strong);
+  stroke: var(--chart-axis);
   stroke-width: 1.5;
 }
 .chart-bed-dot {
@@ -77,10 +74,19 @@
   border-radius: 3px;
 }
 .lg-urge {
-  background: linear-gradient(90deg, var(--sage), var(--amber), var(--rose));
+  width: 30px !important;
+  background: linear-gradient(90deg, var(--sage) 0 20%, var(--olive) 0 40%, var(--amber) 0 60%, var(--coral) 0 80%, var(--rose) 0);
 }
 .lg-line {
   height: 2px !important;
-  width: 14px !important;
-  background: var(--accent);
+  width: 16px !important;
+  border-radius: 2px !important;
+  background: var(--chart-line);
+}
+.chart-empty {
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
 }

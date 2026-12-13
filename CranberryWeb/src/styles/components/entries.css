@@ -27,7 +27,7 @@
   align-items: center;
   width: 44px;
   flex-shrink: 0;
-  padding-top: 2px;
+  padding-top: 1px;
 }
 .entry-day {
   font-family: var(--font-serif);
@@ -46,76 +46,166 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
 }
-.entry-meta {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-.entry-mood {
-  font-size: 17px;
-  line-height: 1;
-}
-.entry-stress {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12.5px;
-  font-weight: 500;
-  padding: 2px 9px;
-  border-radius: 999px;
-}
+/* Two lines of the entry, in the face it was written in. */
 .entry-notes {
-  color: var(--text-2);
+  font-family: var(--font-serif);
+  font-size: 16.5px;
+  line-height: 1.5;
+  color: var(--text);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.entry-notes.none {
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  color: var(--muted);
+}
+.entry-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* A small label: mood, urge, stress, bedtime. The words say it; the dot's colour only repeats the level. */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.tag-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+.tag-emoji {
+  font-size: 13px;
+  line-height: 1;
 }
 .month {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
+.month + .month {
+  margin-top: 6px;
+}
 .month-title {
-  font-size: 15px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+  font-size: 12.5px;
   font-family: var(--font-sans);
   font-weight: 600;
   color: var(--muted);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.month-count {
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .toolbar {
   display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 8px;
 }
 .search {
-  flex: 1;
-  min-width: 200px;
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 42px;
-  padding: 0 14px;
+  height: 46px;
+  padding: 0 6px 0 16px;
   border-radius: 999px;
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--muted);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 .search:focus-within {
   border-color: var(--accent);
+  box-shadow: var(--ring);
 }
 .search input {
   flex: 1;
+  height: 100%;
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--text);
   min-width: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+/* The app draws its own clear button. */
+.search input::-webkit-search-cancel-button,
+.search input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  display: none;
+}
+.search-clear {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+}
+/* a 44 px touch target around the 36 px circle */
+.search-clear::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+.search-clear:hover {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+}
+.search-count {
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.search-count:empty {
+  display: none;
+}
+.no-match {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 40px 20px;
+  color: var(--muted);
+}
+.no-match p {
+  max-width: 380px;
+  overflow-wrap: anywhere;
 }
 .segmented {
   display: inline-flex;
@@ -153,9 +243,13 @@
   align-items: center;
   text-align: center;
   gap: 10px;
-  padding: 56px 20px;
-  border: 1px dashed var(--border-strong);
+  padding: 56px 24px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+.empty h3 {
+  font-size: 20px;
 }
 .empty-icon {
   width: 60px;
@@ -171,4 +265,20 @@
   max-width: 380px;
   color: var(--muted);
   margin-bottom: 10px;
+}
+
+@media (max-width: 760px) {
+  .entry {
+    gap: 14px;
+    padding: 14px 16px;
+  }
+  .entry-date {
+    width: 40px;
+  }
+  .entry-notes {
+    font-size: 16px;
+  }
+  .empty {
+    padding: 40px 20px;
+  }
 }
